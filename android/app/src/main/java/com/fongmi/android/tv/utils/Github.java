@@ -98,7 +98,7 @@ public class Github {
         return String.format(Locale.ROOT, "https://github.com/%s/releases/download/v%s/%s", REPO, version, assetName(version));
     }
 
-    /** 按"更新源"设置生成候选下载链：镜像优先、官方兜底 */
+    /** 按"更新源"设置生成候选下载链：海外直连优先、国内镜像自动兜底 */
     public static List<String> candidates(String url) {
         List<String> list = new ArrayList<>();
         int source = Setting.getUpdateSource();
@@ -112,8 +112,8 @@ public class Github {
             list.add(MIRRORS[source - SOURCE_MIRROR_FIRST] + url);
             list.add(url);
         } else {
-            for (String mirror : MIRRORS) list.add(mirror + url);
             list.add(url);
+            for (String mirror : MIRRORS) list.add(mirror + url);
         }
         return list;
     }

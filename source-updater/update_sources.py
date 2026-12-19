@@ -59,14 +59,21 @@ SEED_VOD_SOURCES = [
 ]
 
 SEED_LIVE_SOURCES = [
-    {"name": "IPTV-API 默认聚合", "url": "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u"},
-    {"name": "范明明 · IPv6超清", "url": "https://live.fanmingming.cn/tv/m3u/ipv6.m3u"},
-    {"name": "直播电视 · IPv4", "url": "https://live.zbds.top/tv/iptv4.m3u"},
-    {"name": "直播电视 · IPv6", "url": "https://live.zbds.top/tv/iptv6.m3u"},
-    {"name": "YanG · 综合聚合", "url": "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u"},
-    {"name": "YueChan · 直播源", "url": "https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u"},
-    {"name": "myIPTV · IPv4", "url": "https://raw.githubusercontent.com/suxuang/myIPTV/refs/heads/main/ipv4.m3u"},
-    {"name": "FreeTV · 全球直播", "url": "https://freetv.us.ci/live.m3u"},
+    # 海外/新加坡可直连源（标明 region="global"）
+    {"name": "新加坡本地频道", "url": "https://epg.pw/test_channels_singapore.m3u", "region": "sg"},
+    {"name": "海外可看 · 央卫视", "url": "https://epg.pw/test_channels.m3u", "region": "global"},
+    {"name": "香港频道 · 海外可看", "url": "https://epg.pw/test_channels_hong_kong.m3u", "region": "global"},
+    {"name": "台湾频道 · 海外可看", "url": "https://epg.pw/test_channels_taiwan.m3u", "region": "global"},
+    {"name": "马来西亚频道", "url": "https://epg.pw/test_channels_malaysia.m3u", "region": "global"},
+    {"name": "FreeTV · 全球直播", "url": "https://freetv.us.ci/live.m3u", "region": "global"},
+    {"name": "YanG · 综合聚合", "url": "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u", "region": "global"},
+    # 国内源（全部保留，清晰标注 [仅国内]，切回国 Wi-Fi 即可观看）
+    {"name": "IPTV-API 默认聚合", "url": "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u", "region": "cn"},
+    {"name": "范明明 · IPv6超清", "url": "https://live.fanmingming.cn/tv/m3u/ipv6.m3u", "region": "cn"},
+    {"name": "直播电视 · IPv4", "url": "https://live.zbds.top/tv/iptv4.m3u", "region": "cn"},
+    {"name": "直播电视 · IPv6", "url": "https://live.zbds.top/tv/iptv6.m3u", "region": "cn"},
+    {"name": "YueChan · 直播源", "url": "https://raw.githubusercontent.com/YueChan/Live/main/IPTV.m3u", "region": "cn"},
+    {"name": "myIPTV · IPv4", "url": "https://raw.githubusercontent.com/suxuang/myIPTV/refs/heads/main/ipv4.m3u", "region": "cn"},
 ]
 
 
@@ -194,15 +201,31 @@ def is_valid_tvbox_payload(data: bytes) -> bool:
     return False
 
 
+def classify_vod_region(url: str, name: str) -> str:
+    """Label VOD sources so users in Singapore know at a glance whether China Wi-Fi is recommended."""
+    u = url.lower()
+    # China-only / mainland-hosted DDNS, raw China IPs, gitcode, jihulab, .cn mainland hosts
+    cn_hints = (
+        ".cn/", ".cn:", "gitcode.com", "jihulab.com", "vicp.fun", "nxog.top",
+        "iyouhun.com", "xhztv.top", "jundie.top", "124.223.", "47.96.",
+        "饭太硬", "肥猫", "摸鱼儿", "3vcn.work",
+    )
+    if any(h in u or h in name for h in cn_hints):
+        return "仅国内"
+    return "海外直连"
+
+
 def probe_vod(item: dict) -> dict | None:
     url = item["url"].strip()
     try:
         status, data, ms = http_get(url, ua=TVBOX_UA, timeout=8.0, max_bytes=300_000)
         if 200 <= status < 300 and is_valid_tvbox_payload(data):
+            region = classify_vod_region(url, item["name"])
             return {
                 "name": item["name"],
                 "url": url,
                 "tag": item.get("tag", "自动"),
+                "region": region,
                 "latency_ms": round(ms),
                 "size_bytes": len(data),
             }
@@ -247,35 +270,55 @@ def parse_m3u_or_txt(content: str) -> list[tuple[str, str, str]]:
     return channels
 
 
-def fetch_live_source(item: dict) -> tuple[str, list[tuple[str, str, str]]]:
+def fetch_live_source(item: dict) -> tuple[str, str, list[tuple[str, str, str]]]:
+    region = item.get("region")
+    if not region:
+        u = item["url"].lower()
+        if any(k in u for k in ("epg.pw", "iptv-org", "free-tv", "freetv", "jacktv")):
+            region = "global"
+        else:
+            region = "cn"
     try:
         status, data, _ = http_get(item["url"], ua=BROWSER_UA, timeout=10.0, max_bytes=3_000_000)
         if 200 <= status < 300:
             text = data.decode("utf-8", errors="ignore")
             ch = parse_m3u_or_txt(text)
-            return item["name"], ch
+            return item["name"], region, ch
     except Exception:
         pass
-    return item["name"], []
+    return item["name"], region, []
 
 
-def normalize_group(group: str, name: str) -> str:
+def normalize_group(group: str, name: str, region: str) -> str:
+    if region == "sg":
+        return "新加坡本地频道 [海外可看]"
     g = f"{group} {name}".upper()
+    if region == "global":
+        if "CCTV" in g or "央视" in group or "中央" in group or "卫视" in g:
+            return "央卫视 [海外可看]"
+        if any(k in g for k in ("港澳", "香港", "台湾", "翡翠", "明珠", "凤凰", "TVB", "HBO")):
+            return "港澳台 [海外可看]"
+        if any(k in g for k in ("体育", "NBA", "足球")):
+            return "体育赛事 [海外可看]"
+        return "国际/海外频道 [海外可看]"
+
+    # China-routed streams (clearly tagged [仅国内] so user knows when to switch Wi-Fi)
     if "CCTV" in g or "央视" in group or "中央" in group:
-        return "央视超清"
+        return "央视超清 [仅国内]"
     if "卫视" in g:
-        return "各省卫视"
+        return "各省卫视 [仅国内]"
     if any(k in g for k in ("4K", "8K", "UHD")):
-        return "4K超高清"
+        return "4K超高清 [仅国内]"
     if any(k in g for k in ("港澳", "香港", "台湾", "翡翠", "明珠", "凤凰", "TVB", "HBO")):
-        return "港澳台精选"
+        return "港澳台 [仅国内]"
     if any(k in g for k in ("体育", "NBA", "足球", "五星体育", "劲爆")):
-        return "体育赛事"
+        return "体育赛事 [仅国内]"
     if any(k in g for k in ("电影", "轮播", "影院", "剧场")):
-        return "电影轮播"
+        return "电影轮播 [仅国内]"
     if any(k in g for k in ("少儿", "卡通", "动漫", "动画")):
-        return "少儿动漫"
-    return group[:12] if group else "其他频道"
+        return "少儿动漫 [仅国内]"
+    base = group[:10] if group else "地方/其他"
+    return f"{base} [仅国内]"
 
 
 def main() -> None:
@@ -323,16 +366,29 @@ def main() -> None:
     working_live_playlists = 0
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as ex:
-        for src_name, ch_list in ex.map(fetch_live_source, live_pool):
+        for src_name, region, ch_list in ex.map(fetch_live_source, live_pool):
             if ch_list:
                 working_live_playlists += 1
                 for grp, name, url in ch_list:
                     if url not in seen_stream_urls:
                         seen_stream_urls.add(url)
-                        all_channels.append((normalize_group(grp, name), name, url))
+                        all_channels.append((normalize_group(grp, name, region), name, url))
 
-    # Order live groups cleanly & cap per-channel duplicates to keep M3U fast on TV
-    group_order = ["央视超清", "各省卫视", "4K超高清", "港澳台精选", "体育赛事", "电影轮播", "少儿动漫"]
+    # Order live groups cleanly: Overseas-reachable first, then China-labeled groups
+    group_order = [
+        "央卫视 [海外可看]",
+        "新加坡本地频道 [海外可看]",
+        "港澳台 [海外可看]",
+        "体育赛事 [海外可看]",
+        "央视超清 [仅国内]",
+        "各省卫视 [仅国内]",
+        "4K超高清 [仅国内]",
+        "电影轮播 [仅国内]",
+        "体育赛事 [仅国内]",
+        "少儿动漫 [仅国内]",
+        "港澳台 [仅国内]",
+        "国际/海外频道 [海外可看]",
+    ]
     def grp_rank(item: tuple[str, str, str]) -> tuple[int, str, str]:
         g = item[0]
         r = group_order.index(g) if g in group_order else 99
@@ -361,7 +417,7 @@ def main() -> None:
         "urls": [
             {
                 "url": v["url"],
-                "name": f"{v['name']} ({v['latency_ms']}ms)",
+                "name": f"[{v['region']}] {v['name']} ({v['latency_ms']}ms)",
             }
             for v in verified_vods
         ]

@@ -35,17 +35,17 @@ public class AutoSourceManager {
     private static final String RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/main/sources/";
 
     private static final String[] VOD_CANDIDATES = {
-            "https://ghfast.top/" + RAW_BASE + "vod_lines.json",
-            "https://gh-proxy.com/" + RAW_BASE + "vod_lines.json",
+            RAW_BASE + "vod_lines.json",
             "https://cdn.jsdelivr.net/gh/" + REPO + "@main/sources/vod_lines.json",
-            RAW_BASE + "vod_lines.json"
+            "https://ghfast.top/" + RAW_BASE + "vod_lines.json",
+            "https://gh-proxy.com/" + RAW_BASE + "vod_lines.json"
     };
 
     private static final String[] LIVE_CANDIDATES = {
-            "https://ghfast.top/" + RAW_BASE + "live.m3u",
-            "https://gh-proxy.com/" + RAW_BASE + "live.m3u",
+            RAW_BASE + "live.m3u",
             "https://cdn.jsdelivr.net/gh/" + REPO + "@main/sources/live.m3u",
-            RAW_BASE + "live.m3u"
+            "https://ghfast.top/" + RAW_BASE + "live.m3u",
+            "https://gh-proxy.com/" + RAW_BASE + "live.m3u"
     };
 
     private static final String PREF_LAST_SYNC = "kdy_last_source_sync_ms";
