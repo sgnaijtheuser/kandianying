@@ -1,9 +1,12 @@
 package com.fongmi.android.tv.ui.activity;
 
 import android.content.Intent;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -27,6 +30,7 @@ import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
+import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Func;
 import com.fongmi.android.tv.bean.History;
@@ -62,11 +66,14 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
@@ -78,7 +85,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private SiteViewModel mViewModel;
     private boolean loading;
     private Result mResult;
+    private List<Class> mHomeTypes = new ArrayList<>();
+    private String mSelectedTypeId = "";
     private Vod mFeaturedVod;
+    private int mEmptySiteRetries = 0;
     private Clock mClock;
 
     private Site getHome() {
@@ -98,7 +108,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void initView() {
-        mClock = Clock.create(mBinding.clock).format("MM/dd HH:mm");
+        mClock = Clock.create(mBinding.clock).format("HH:mm");
         mBinding.progressLayout.showProgress();
         Updater.get().start(this, false);
         mResult = Result.empty();
@@ -113,7 +123,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void initEvent() {
         mBinding.title.setListener(this);
-        mBinding.btnSyncSource.setOnClickListener(v -> syncRemoteSources());
+        mBinding.btnDefaultSource.setOnClickListener(v -> showSourceManagerDialog());
+        mBinding.btnNavSearch.setOnClickListener(v -> SearchActivity.start(this));
+        mBinding.btnNavLive.setOnClickListener(v -> LiveActivity.start(this));
+        mBinding.btnNavVod.setOnClickListener(v -> VodActivity.start(this, mResult.clear()));
+        mBinding.btnNavKeep.setOnClickListener(v -> KeepActivity.start(this));
+        mBinding.btnNavSetting.setOnClickListener(v -> SettingActivity.start(this));
         mBinding.btnSpotlightPlay.setOnClickListener(v -> {
             if (mFeaturedVod != null) onItemClick(mFeaturedVod);
         });
@@ -123,11 +138,59 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mBinding.recycler.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                boolean atTop = position == 0;
+                boolean atTop = position <= 1;
                 mBinding.toolbar.setVisibility(atTop ? View.VISIBLE : View.GONE);
+                mBinding.categoryScroll.setVisibility(atTop && !mHomeTypes.isEmpty() ? View.VISIBLE : View.GONE);
                 mBinding.spotlightCard.setVisibility(atTop && mFeaturedVod != null ? View.VISIBLE : View.GONE);
                 if (mPresenter.isDelete()) setHistoryDelete(false);
             }
+        });
+    }
+
+    private void showSourceManagerDialog() {
+        App.execute(() -> {
+            List<Config> configs = Config.getAll(0);
+            String currentUrl = VodConfig.getUrl();
+            String pinnedUrl = AutoSourceManager.getPinnedDefaultUrl();
+            List<String> labels = new ArrayList<>();
+            labels.add("↻ 立即从云端同步最新源");
+            labels.add(pinnedUrl.isEmpty() ? "✓ 当前模式：自动优选健康源" : "🔄 恢复自动优选（取消默认源锁定）");
+            for (Config c : configs) {
+                if (c == null || c.isEmpty()) continue;
+                StringBuilder sb = new StringBuilder();
+                if (c.getUrl().equals(pinnedUrl)) sb.append("★ 默认 · ");
+                else if (c.getUrl().equals(currentUrl)) sb.append("● 当前 · ");
+                sb.append(c.getDesc());
+                labels.add(sb.toString());
+            }
+            App.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("数据源管理（点击设为默认源）")
+                        .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                            if (which == 0) {
+                                syncRemoteSources();
+                            } else if (which == 1) {
+                                AutoSourceManager.clearPinnedDefault();
+                                Notify.show("已切换为自动优选模式");
+                                syncRemoteSources();
+                            } else {
+                                int idx = which - 2;
+                                if (idx >= 0 && idx < configs.size()) {
+                                    Config chosen = configs.get(idx);
+                                    App.execute(() -> {
+                                        AutoSourceManager.pinDefaultSource(chosen);
+                                        App.post(() -> {
+                                            Notify.show("已设为默认源：" + chosen.getDesc());
+                                            AutoSourceManager.resetFailoverCounter();
+                                            initConfig();
+                                        });
+                                    });
+                                }
+                            }
+                        })
+                        .show();
+            });
         });
     }
 
@@ -169,12 +232,34 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.result.observe(this, result -> {
             mAdapter.remove("progress");
+            if ((result == null || result.getList().isEmpty()) && tryNextPlayableSite()) {
+                return;
+            }
+            mEmptySiteRetries = 0;
             addVideo(mResult = result);
         });
     }
 
+    private boolean tryNextPlayableSite() {
+        if (mEmptySiteRetries >= 4) return false;
+        List<Site> sites = VodConfig.get().getSites();
+        if (sites == null || sites.size() <= 1) return false;
+        int cur = sites.indexOf(getHome());
+        for (int step = 1; step < sites.size(); step++) {
+            Site cand = sites.get((cur + step) % sites.size());
+            if (cand == null || cand.getKey().isEmpty()) continue;
+            String api = cand.getApi() == null ? "" : cand.getApi();
+            if (api.contains("LocalFile") || api.contains("KungFu404") || api.contains("Market") || api.contains("Push")) continue;
+            mEmptySiteRetries++;
+            VodConfig.get().setHome(cand);
+            getVideo();
+            return true;
+        }
+        return false;
+    }
+
     private void setAdapter() {
-        mAdapter.add(getFuncRow());
+        // Style 1: No clunky square XMBOX func row! All navigation lives cleanly in the top floating bar.
         mAdapter.add(R.string.home_history);
         mAdapter.add(R.string.home_recommend);
         mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
@@ -207,6 +292,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
             @Override
             public void success() {
+                mEmptySiteRetries = 0;
                 AutoSourceManager.resetFailoverCounter();
                 mBinding.progressLayout.showContent();
                 checkAction(getIntent());
@@ -248,6 +334,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void getVideo() {
         mResult = Result.empty();
+        mSelectedTypeId = "";
         int index = getRecommendIndex();
         String title = getHome().getName();
         mBinding.title.setText(title.isEmpty() ? ResUtil.getString(R.string.app_name) : title);
@@ -257,7 +344,24 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mAdapter.add("progress");
     }
 
+    private void loadCategory(String typeId) {
+        mSelectedTypeId = typeId;
+        int index = getRecommendIndex();
+        if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
+        mAdapter.add("progress");
+        renderCategories();
+        if (typeId.isEmpty()) {
+            mViewModel.homeContent();
+        } else {
+            mViewModel.categoryContent(getHome().getKey(), typeId, "1", false, new HashMap<>());
+        }
+    }
+
     private void addVideo(Result result) {
+        if (mSelectedTypeId.isEmpty() && result != null && result.getTypes() != null && !result.getTypes().isEmpty()) {
+            mHomeTypes = new ArrayList<>(result.getTypes());
+            renderCategories();
+        }
         updateSpotlight(result);
         Style style = result.getStyle(getHome().getStyle());
         for (List<Vod> items : Lists.partition(result.getList(), Product.getColumn(style))) {
@@ -265,6 +369,44 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             adapter.setItems(items, null);
             mAdapter.add(new ListRow(adapter));
         }
+    }
+
+    private void renderCategories() {
+        mBinding.categoryContainer.removeAllViews();
+        if (mHomeTypes.isEmpty()) {
+            mBinding.categoryScroll.setVisibility(View.GONE);
+            return;
+        }
+        mBinding.categoryScroll.setVisibility(View.VISIBLE);
+        addCategoryPill("推荐", "");
+        int limit = Math.min(mHomeTypes.size(), 12);
+        for (int i = 0; i < limit; i++) {
+            Class c = mHomeTypes.get(i);
+            if (c != null && c.getTypeName() != null && !c.getTypeName().isEmpty()) {
+                addCategoryPill(c.getTypeName(), c.getTypeId());
+            }
+        }
+    }
+
+    private void addCategoryPill(String label, String typeId) {
+        TextView tv = new TextView(this);
+        boolean active = typeId.equals(mSelectedTypeId);
+        tv.setText(label);
+        tv.setTextSize(12);
+        tv.setFocusable(true);
+        tv.setClickable(true);
+        tv.setBackgroundResource(active ? R.drawable.bg_pill_active : R.drawable.bg_glass_pill);
+        if (active) tv.setTextColor(Color.parseColor("#FF0B0E16"));
+        else tv.setTextColor(getResources().getColorStateList(R.color.color_pill_text, getTheme()));
+        int padH = ResUtil.dp2px(12);
+        int padV = ResUtil.dp2px(4);
+        tv.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(ResUtil.dp2px(6));
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(v -> loadCategory(typeId));
+        mBinding.categoryContainer.addView(tv);
     }
 
     private void updateSpotlight(Result result) {

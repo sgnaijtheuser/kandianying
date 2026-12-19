@@ -1,8 +1,8 @@
 {
   "app": "看电影",
-  "updated_at": "2026-12-20 00:39:18",
+  "updated_at": "2026-12-20 01:03:29",
   "vod_total_probed": 43,
-  "vod_working_count": 31,
+  "vod_working_count": 26,
   "live_playlists_working": 32,
   "live_channels_count": 24764,
   "unique_live_channels": 22155,
@@ -16,91 +16,57 @@
   ],
   "top_sources": [
     {
-      "name": "真心 · 4K网盘",
-      "url": "https://www.252035.xyz/z/FongMi.json",
-      "tag": "4K网盘",
+      "name": "OK线路 · 稳定通用",
+      "url": "https://raw.liucn.cc/box/m.json",
+      "tag": "综合",
       "region": "海外直连",
-      "latency_ms": 932,
-      "size_bytes": 18346
+      "verified_jar": true,
+      "latency_ms": 61,
+      "size_bytes": 57874
     },
     {
-      "name": "小盒子 · 4K线路",
-      "url": "http://xhztv.top/4k.json",
-      "tag": "4K",
-      "region": "仅国内",
-      "latency_ms": 979,
-      "size_bytes": 30612
+      "name": "王二小放牛娃",
+      "url": "http://tv.999888987.xyz",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 1059,
+      "size_bytes": 33620
     },
     {
       "name": "王二小 · 4K网盘",
       "url": "https://9280.kstore.vip/newwex.json",
       "tag": "4K网盘",
       "region": "海外直连",
-      "latency_ms": 1507,
+      "verified_jar": true,
+      "latency_ms": 1385,
       "size_bytes": 33620
     },
     {
-      "name": "11号托管源",
-      "url": "https://cdn.jsdelivr.net/gh/liu673cn/box@main/m.json",
+      "name": "王二小接口",
+      "url": "http://tvbox.xn--4kq62z5rby2qupq9ub.top/",
       "tag": "zoo.ink",
       "region": "海外直连",
-      "latency_ms": 78,
-      "size_bytes": 57874
-    },
-    {
-      "name": "sss公用源",
-      "url": "http://www.xn--sss604efuw.net/tv",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "latency_ms": 78,
-      "size_bytes": 18351
+      "verified_jar": true,
+      "latency_ms": 13887,
+      "size_bytes": 33620
     },
     {
       "name": "拾光",
       "url": "https://gh-proxy.com/https://raw.githubusercontent.com/xmbjm/svip/refs/heads/main/svip.json",
       "tag": "zoo.ink",
       "region": "海外直连",
-      "latency_ms": 104,
+      "verified_jar": true,
+      "latency_ms": 97,
       "size_bytes": 108349
-    },
-    {
-      "name": "荐片",
-      "url": "https://tv.203511.xyz/0821.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "latency_ms": 193,
-      "size_bytes": 13167
-    },
-    {
-      "name": "香雅情 · 影视源",
-      "url": "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
-      "tag": "综合",
-      "region": "海外直连",
-      "latency_ms": 241,
-      "size_bytes": 24889
-    },
-    {
-      "name": "ok线路2",
-      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "latency_ms": 298,
-      "size_bytes": 424
-    },
-    {
-      "name": "饭太硬 · 综合优选",
-      "url": "http://www.饭太硬.net/tv",
-      "tag": "综合",
-      "region": "仅国内",
-      "latency_ms": 332,
-      "size_bytes": 18351
     },
     {
       "name": "潇洒Github备用",
       "url": "https://g.33445500.xyz/https://raw.githubusercontent.com/qist/tvbox/refs/heads/master/xiaosa/api.json",
       "tag": "zoo.ink",
       "region": "海外直连",
-      "latency_ms": 376,
+      "verified_jar": true,
+      "latency_ms": 330,
       "size_bytes": 27919
     },
     {
@@ -108,32 +74,81 @@
       "url": "https://g.33445500.xyz/https://raw.githubusercontent.com/qist/tvbox/refs/heads/master/jsm.json",
       "tag": "zoo.ink",
       "region": "海外直连",
-      "latency_ms": 412,
+      "verified_jar": true,
+      "latency_ms": 332,
       "size_bytes": 41694
+    },
+    {
+      "name": "真心 · 4K网盘",
+      "url": "https://www.252035.xyz/z/FongMi.json",
+      "tag": "4K网盘",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 674,
+      "size_bytes": 18346
+    },
+    {
+      "name": "香雅情 · 影视源",
+      "url": "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
+      "tag": "综合",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 328,
+      "size_bytes": 24889
+    },
+    {
+      "name": "荐片",
+      "url": "https://tv.203511.xyz/0821.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 340,
+      "size_bytes": 13167
+    },
+    {
+      "name": "牛儿",
+      "url": "https://9280.kstore.space/wex.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 903,
+      "size_bytes": 33620
+    },
+    {
+      "name": "牛二",
+      "url": "https://9280.kstore.space/newwex.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 1002,
+      "size_bytes": 33620
+    },
+    {
+      "name": "菜妮丝 · 极速直连",
+      "url": "https://tv.xn--yhqu5zs87a.top",
+      "tag": "直连",
+      "region": "海外直连",
+      "verified_jar": true,
+      "latency_ms": 1650,
+      "size_bytes": 16013
     },
     {
       "name": "欧歌 · 综合线路",
       "url": "https://tv.nxog.top/m/111.php?ou=公众号欧歌app&mz=index&jar=index&123&b=tv",
       "tag": "综合",
       "region": "仅国内",
-      "latency_ms": 433,
-      "size_bytes": 10483
+      "verified_jar": true,
+      "latency_ms": 1174,
+      "size_bytes": 10472
     },
     {
-      "name": "饭太硬备用",
-      "url": "https://fty.888484.xyz/tv",
-      "tag": "zoo.ink",
-      "region": "仅国内",
-      "latency_ms": 514,
-      "size_bytes": 18351
-    },
-    {
-      "name": "OK线路 · 稳定通用",
-      "url": "https://raw.liucn.cc/box/m.json",
+      "name": "小盒子 · 综合线路",
+      "url": "http://xhztv.top/xhz",
       "tag": "综合",
-      "region": "海外直连",
-      "latency_ms": 539,
-      "size_bytes": 57874
+      "region": "仅国内",
+      "verified_jar": true,
+      "latency_ms": 1247,
+      "size_bytes": 19728
     }
   ]
 }

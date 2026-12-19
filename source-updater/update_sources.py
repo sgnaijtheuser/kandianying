@@ -215,17 +215,46 @@ def classify_vod_region(url: str, name: str) -> str:
     return "海外直连"
 
 
+def verify_spider_jar(config_url: str, data: bytes) -> tuple[bool, bool]:
+    """
+    Deep health check: if the config has a plaintext 'spider' URL, verify that the .jar
+    is actually downloadable (HTTP 200) and starts with ZIP/JAR magic bytes (PK\\x03\\x04)
+    or valid embedded image-jar.
+    Returns (is_ok, verified_jar).
+    """
+    text = data.decode("utf-8", errors="ignore")
+    m = re.search(r'"spider"\s*:\s*"([^"]+)"', text)
+    if not m:
+        # Encrypted / image-wrapped config (e.g. 饭太硬/肥猫) — allow it but mark unverified_jar
+        return True, False
+    spider_raw = m.group(1).split(";")[0].strip()
+    if not spider_raw:
+        return True, False
+    spider_url = urllib.parse.urljoin(config_url, spider_raw)
+    try:
+        st, head, _ = http_get(spider_url, ua=TVBOX_UA, timeout=8.0, max_bytes=128)
+        if 200 <= st < 300 and (head[:4] == b"PK\x03\x04" or head[:4] in (b"\x89PNG", b"\xff\xd8\xff\xe0", b"\xff\xd8\xff\xe1")):
+            return True, True
+        return False, False
+    except Exception:
+        return False, False
+
+
 def probe_vod(item: dict) -> dict | None:
     url = item["url"].strip()
     try:
         status, data, ms = http_get(url, ua=TVBOX_UA, timeout=8.0, max_bytes=300_000)
         if 200 <= status < 300 and is_valid_tvbox_payload(data):
+            spider_ok, verified_jar = verify_spider_jar(url, data)
+            if not spider_ok:
+                return None
             region = classify_vod_region(url, item["name"])
             return {
                 "name": item["name"],
                 "url": url,
                 "tag": item.get("tag", "自动"),
                 "region": region,
+                "verified_jar": verified_jar,
                 "latency_ms": round(ms),
                 "size_bytes": len(data),
             }
@@ -343,10 +372,22 @@ def main() -> None:
             if res is not None:
                 verified_vods.append(res)
 
-    # Sort: 4K Netdisk & fast reliable sources first
-    def vod_sort_key(v: dict) -> tuple[int, int]:
-        priority = 0 if ("4K" in v["name"] or "4K" in v["tag"] or "网盘" in v["name"]) else 1
-        return (priority, v["latency_ms"])
+    # Sort: Verified-JAR overseas sources with Douban/poster home first!
+    def vod_sort_key(v: dict) -> tuple[int, int, int, int]:
+        jar_rank = 0 if v.get("verified_jar") else 1
+        overseas_rank = 0 if v.get("region") == "海外直连" else 1
+        name = v["name"]
+        if "OK线路" in name:
+            tier = 0
+        elif "王二小" in name:
+            tier = 1
+        elif any(k in name for k in ("拾光", "潇洒", "神秘大佬")):
+            tier = 2
+        elif "4K" in name or "网盘" in name:
+            tier = 3
+        else:
+            tier = 4
+        return (jar_rank, overseas_rank, tier, v["latency_ms"])
 
     verified_vods.sort(key=vod_sort_key)
     print(f"Verified working VOD/Netdisk sources: {len(verified_vods)}")

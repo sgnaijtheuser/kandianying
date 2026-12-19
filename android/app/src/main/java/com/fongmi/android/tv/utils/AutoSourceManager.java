@@ -49,6 +49,7 @@ public class AutoSourceManager {
     };
 
     private static final String PREF_LAST_SYNC = "kdy_last_source_sync_ms";
+    private static final String PREF_PINNED_DEFAULT = "kdy_pinned_default_url";
     private static final long SYNC_INTERVAL_MS = 4 * 60 * 60 * 1000L; // 4 hours
     private static final int MAX_FAILOVER_ATTEMPTS = 3;
 
@@ -58,6 +59,25 @@ public class AutoSourceManager {
 
     public interface SyncListener {
         void onComplete(int syncedCount, boolean activeChanged, String message);
+    }
+
+    public static String getPinnedDefaultUrl() {
+        return Prefers.getString(PREF_PINNED_DEFAULT, "");
+    }
+
+    public static boolean isPinnedDefault(String url) {
+        String pinned = getPinnedDefaultUrl();
+        return !TextUtils.isEmpty(pinned) && pinned.equals(url);
+    }
+
+    public static void pinDefaultSource(Config config) {
+        if (config == null || config.isEmpty()) return;
+        Prefers.put(PREF_PINNED_DEFAULT, config.getUrl());
+        config.update();
+    }
+
+    public static void clearPinnedDefault() {
+        Prefers.put(PREF_PINNED_DEFAULT, "");
     }
 
     public static void resetFailoverCounter() {
@@ -93,11 +113,25 @@ public class AutoSourceManager {
                     List<String[]> remoteVods = fetchRemoteVodLines();
                     if (!remoteVods.isEmpty()) {
                         syncedCount = remoteVods.size();
+                        Set<String> validUrlSet = new HashSet<>();
                         for (int i = remoteVods.size() - 1; i >= 0; i--) {
                             String[] pair = remoteVods.get(i);
+                            validUrlSet.add(pair[0]);
                             Config.find(pair[0], pair[1], 0).save();
                         }
-                        if (needBootstrap || (force && currentVod.isEmpty())) {
+                        boolean currentDead = !currentVod.isEmpty() && !validUrlSet.contains(currentVod.getUrl());
+                        String pinnedUrl = getPinnedDefaultUrl();
+                        boolean hasPinned = !TextUtils.isEmpty(pinnedUrl);
+                        if (hasPinned) {
+                            // Respect user's pinned default source; never overwrite it automatically
+                            if (currentVod.isEmpty()) {
+                                Config pinnedCfg = Config.find(pinnedUrl, 0);
+                                if (!pinnedCfg.isEmpty()) {
+                                    pinnedCfg.update();
+                                    activeChanged = true;
+                                }
+                            }
+                        } else if (needBootstrap || force || currentDead) {
                             String[] best = remoteVods.get(0);
                             Config.find(best[0], best[1], 0).update();
                             activeChanged = true;
