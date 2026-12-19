@@ -1,0 +1,39 @@
+name: Auto Update VOD & Live Sources
+
+on:
+  schedule:
+    # Run every 6 hours (UTC 00:00, 06:00, 12:00, 18:00)
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run source crawler & health checker
+        env:
+          KANDIANYING_REPO: ${{ github.repository }}
+        run: python source-updater/update_sources.py
+
+      - name: Commit & push updated sources
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sources/vod_lines.json sources/depot.json sources/live.m3u sources/status.json
+          if git diff --cached --quiet; then
+            echo "No changes to sources."
+          else
+            git commit -m "chore(sources): auto-update verified VOD & live IPTV sources"
+            git push
+          fi

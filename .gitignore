@@ -1,0 +1,14 @@
+# Build outputs & local secrets
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/gradle.properties.local
+android/keystore/
+dist/
+*.iml
+.idea/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

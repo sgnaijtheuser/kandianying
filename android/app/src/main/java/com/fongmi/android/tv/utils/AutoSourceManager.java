@@ -1,0 +1,213 @@
+package com.fongmi.android.tv.utils;
+
+import android.text.TextUtils;
+
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.api.config.LiveConfig;
+import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.bean.Config;
+import com.fongmi.android.tv.impl.Callback;
+import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Logger;
+import com.github.catvod.utils.Prefers;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Response;
+
+/**
+ * 看电影 (KanDianYing) - 自动找源、同步与失效自动切源管理器。
+ *
+ * 从 GitHub Actions 定时测活生成的 sources/vod_lines.json 与 sources/live.m3u 拉取最新可用源，
+ * 内置国内多镜像自动降级（ghfast / gh-proxy / jsDelivr / GitHub Raw），不依赖局域网电脑开机。
+ */
+public class AutoSourceManager {
+
+    private static final String REPO = Github.REPO;
+    private static final String RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/main/sources/";
+
+    private static final String[] VOD_CANDIDATES = {
+            "https://ghfast.top/" + RAW_BASE + "vod_lines.json",
+            "https://gh-proxy.com/" + RAW_BASE + "vod_lines.json",
+            "https://cdn.jsdelivr.net/gh/" + REPO + "@main/sources/vod_lines.json",
+            RAW_BASE + "vod_lines.json"
+    };
+
+    private static final String[] LIVE_CANDIDATES = {
+            "https://ghfast.top/" + RAW_BASE + "live.m3u",
+            "https://gh-proxy.com/" + RAW_BASE + "live.m3u",
+            "https://cdn.jsdelivr.net/gh/" + REPO + "@main/sources/live.m3u",
+            RAW_BASE + "live.m3u"
+    };
+
+    private static final String PREF_LAST_SYNC = "kdy_last_source_sync_ms";
+    private static final long SYNC_INTERVAL_MS = 4 * 60 * 60 * 1000L; // 4 hours
+    private static final int MAX_FAILOVER_ATTEMPTS = 3;
+
+    private static final AtomicBoolean syncing = new AtomicBoolean(false);
+    private static final Set<String> failedUrlsInSession = new HashSet<>();
+    private static int failoverCount = 0;
+
+    public interface SyncListener {
+        void onComplete(int syncedCount, boolean activeChanged, String message);
+    }
+
+    public static void resetFailoverCounter() {
+        failoverCount = 0;
+        failedUrlsInSession.clear();
+    }
+
+    /**
+     * 启动时调用：如果尚未配置源，或距上次自动同步超过 4 小时，则在后台静默拉取最新可用源。
+     * 注意：此方法内部在后台线程执行数据库读写与网络请求，最终在主线程回调 onReady。
+     */
+    public static void bootstrapIfNeeded(boolean force, SyncListener listener) {
+        if (!syncing.compareAndSet(false, true)) {
+            if (listener != null) App.post(() -> listener.onComplete(0, false, "正在同步最新源..."));
+            return;
+        }
+        App.execute(() -> {
+            int syncedCount = 0;
+            boolean activeChanged = false;
+            String message = "";
+            try {
+                Config currentVod = Config.vod();
+                Config currentLive = Config.live();
+                boolean needBootstrap = currentVod.isEmpty();
+                long lastSync = 0L;
+                try {
+                    lastSync = Long.parseLong(Prefers.getString(PREF_LAST_SYNC, "0"));
+                } catch (Exception ignored) {
+                }
+                boolean stale = (System.currentTimeMillis() - lastSync) > SYNC_INTERVAL_MS;
+
+                if (force || needBootstrap || stale) {
+                    List<String[]> remoteVods = fetchRemoteVodLines();
+                    if (!remoteVods.isEmpty()) {
+                        syncedCount = remoteVods.size();
+                        for (int i = remoteVods.size() - 1; i >= 0; i--) {
+                            String[] pair = remoteVods.get(i);
+                            Config.find(pair[0], pair[1], 0).save();
+                        }
+                        if (needBootstrap || (force && currentVod.isEmpty())) {
+                            String[] best = remoteVods.get(0);
+                            Config.find(best[0], best[1], 0).update();
+                            activeChanged = true;
+                        }
+                        Prefers.put(PREF_LAST_SYNC, String.valueOf(System.currentTimeMillis()));
+                        message = "已自动同步 " + syncedCount + " 个可用影视/网盘源";
+                    } else if (force) {
+                        message = "暂未拉取到云端新源，继续使用本地缓存源";
+                    }
+
+                    if (currentLive.isEmpty() || force) {
+                        String liveUrl = pickReachableLiveUrl();
+                        if (!TextUtils.isEmpty(liveUrl)) {
+                            Config.find(liveUrl, "看电影 · 自动全量直播", 1).update();
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Logger.e("AutoSourceManager", e);
+                if (force) message = "同步源失败：" + e.getMessage();
+            } finally {
+                syncing.set(false);
+                final int finalCount = syncedCount;
+                final boolean finalChanged = activeChanged;
+                final String finalMsg = message;
+                if (listener != null) {
+                    App.post(() -> listener.onComplete(finalCount, finalChanged, finalMsg));
+                }
+            }
+        });
+    }
+
+    /**
+     * 当前源加载失败时，自动切换到本地已同步列表中的下一个可用源（最多自动尝试 3 次）。
+     */
+    public static boolean tryFailover(Callback callback) {
+        if (failoverCount >= MAX_FAILOVER_ATTEMPTS) return false;
+        String currentUrl = VodConfig.getUrl();
+        if (!TextUtils.isEmpty(currentUrl)) failedUrlsInSession.add(currentUrl);
+        failoverCount++;
+
+        App.execute(() -> {
+            List<Config> all = Config.getAll(0);
+            Config next = null;
+            for (Config c : all) {
+                if (c != null && !c.isEmpty() && !failedUrlsInSession.contains(c.getUrl())) {
+                    next = c;
+                    break;
+                }
+            }
+            if (next != null) {
+                final Config target = next.update();
+                App.post(() -> {
+                    Notify.show("当前源失效，已自动切换：" + target.getDesc());
+                    VodConfig.load(target, callback);
+                });
+            }
+        });
+        return true;
+    }
+
+    /**
+     * 确保直播配置已就绪。
+     */
+    public static void ensureLiveLoaded() {
+        App.execute(() -> {
+            Config live = Config.live();
+            if (live.isEmpty()) {
+                String liveUrl = pickReachableLiveUrl();
+                if (!TextUtils.isEmpty(liveUrl)) {
+                    Config updated = Config.find(liveUrl, "看电影 · 自动全量直播", 1).update();
+                    App.post(() -> LiveConfig.get().init(updated).load());
+                }
+            }
+        });
+    }
+
+    private static List<String[]> fetchRemoteVodLines() {
+        List<String[]> list = new ArrayList<>();
+        OkHttpClient client = OkHttp.client(10_000);
+        for (String url : VOD_CANDIDATES) {
+            try (Response res = OkHttp.newCall(client, url, url).execute()) {
+                if (!res.isSuccessful() || res.body() == null) continue;
+                String body = res.body().string();
+                JSONObject json = new JSONObject(body);
+                JSONArray urls = json.optJSONArray("urls");
+                if (urls == null || urls.length() == 0) continue;
+                for (int i = 0; i < urls.length(); i++) {
+                    JSONObject item = urls.optJSONObject(i);
+                    if (item == null) continue;
+                    String u = item.optString("url", "").trim();
+                    String n = item.optString("name", "自动精选源").trim();
+                    if (!u.isEmpty()) list.add(new String[]{u, n});
+                }
+                if (!list.isEmpty()) return list;
+            } catch (Exception e) {
+                Logger.d("AutoSourceManager mirror failed: " + url + " -> " + e.getMessage());
+            }
+        }
+        return list;
+    }
+
+    private static String pickReachableLiveUrl() {
+        OkHttpClient client = OkHttp.client(6_000);
+        for (String url : LIVE_CANDIDATES) {
+            try (Response res = OkHttp.newCall(client, url, url).execute()) {
+                if (res.isSuccessful()) return url;
+            } catch (Exception ignored) {
+            }
+        }
+        return LIVE_CANDIDATES[0];
+    }
+}

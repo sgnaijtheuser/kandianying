@@ -1,0 +1,195 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.fongmi.android.tv'
+
+    compileSdk 36
+    flavorDimensions = ["mode", "abi"]
+
+    signingConfigs {
+        release {
+            storeFile file("../keystore/release.jks")
+            // 从 gradle.properties.local 读取（该文件已加入 .gitignore，不会提交到仓库）
+            def localProps = new Properties()
+            def localFile = rootProject.file('gradle.properties.local')
+            if (localFile.exists()) {
+                localProps.load(localFile.newReader())
+            }
+            storePassword localProps.getProperty("STORE_PASSWORD", System.getenv("STORE_PASSWORD") ?: "")
+            keyAlias localProps.getProperty("KEY_ALIAS", "xmbox")
+            keyPassword localProps.getProperty("KEY_PASSWORD", System.getenv("KEY_PASSWORD") ?: "")
+            // 同时启用v1、v2、v3、v4签名以确保最佳兼容性
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing true
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.kandianying.tv"
+        minSdk 24
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk 28
+        versionCode 100
+        versionName "1.0.0"
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments = ["room.schemaLocation": "$projectDir/schemas".toString(), "eventBusIndex": "com.fongmi.android.tv.event.EventIndex"]
+            }
+        }
+    }
+
+    productFlavors {
+        leanback {
+            dimension "mode"
+        }
+        mobile {
+            dimension "mode"
+        }
+        tablet {
+            dimension "mode"
+        }
+        arm64_v8a {
+            dimension "abi"
+            ndk { abiFilters "arm64-v8a" }
+        }
+        armeabi_v7a {
+            dimension "abi"
+            ndk { abiFilters "armeabi-v7a" }
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+        viewBinding true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packagingOptions {
+        resources {
+            exclude 'META-INF/beans.xml'
+            exclude 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
+        }
+        jniLibs {
+            // 解决重复的JNI库问题，只保留第一个找到的
+            pickFirsts += [
+                '**/libavcodec.so',
+                '**/libavutil.so', 
+                '**/libmedia3ext.so',
+                '**/libquickjs-android-wrapper.so',
+                '**/libswresample.so',
+                '**/libswscale.so'
+            ]
+        }
+    }
+
+    android.applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach { output ->
+            // 产物命名与 GitHub Release 保持一致：3.2.0-leanback-arm64_v8a.apk
+            outputFileName = "${variant.versionName}-${variant.productFlavors[0].name}-${variant.productFlavors[1].name}.apk"
+        }
+    }
+
+    configurations.configureEach {
+        resolutionStrategy {
+            force 'com.squareup.okhttp3:okhttp:' + okhttpVersion
+        }
+    }
+
+    lint {
+        disable 'UnsafeOptInUsageError', 'ContentDescription'
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: "libs", include: ["*.aar"])
+    implementation project(':catvod')
+    // 运行时蜘蛛 jar（如 CatVodSpider-GM 的 GM.jar）依赖 kotlin-stdlib，
+    // 父 ClassLoader 必须能提供 kotlin.jvm.functions.* 等类，否则加载 f1/a 时抛 NoClassDefFoundError
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.1.21'
+    // implementation project(':chaquo') // 移除Python支持减少8-10MB体积
+    implementation project(':quickjs')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.media3:media3-common:' + media3Version
+    implementation 'androidx.media3:media3-container:' + media3Version
+    implementation 'androidx.media3:media3-database:' + media3Version
+    implementation 'androidx.media3:media3-datasource:' + media3Version
+    implementation 'androidx.media3:media3-datasource-okhttp:' + media3Version
+    implementation 'androidx.media3:media3-datasource-rtmp:' + media3Version
+    implementation 'androidx.media3:media3-decoder:' + media3Version
+    implementation 'androidx.media3:media3-effect:' + media3Version
+    implementation 'androidx.media3:media3-exoplayer:' + media3Version
+    implementation 'androidx.media3:media3-exoplayer-dash:' + media3Version
+    implementation 'androidx.media3:media3-exoplayer-hls:' + media3Version
+    implementation 'androidx.media3:media3-exoplayer-rtsp:' + media3Version
+    implementation 'androidx.media3:media3-exoplayer-smoothstreaming:' + media3Version
+    implementation 'androidx.media3:media3-extractor:' + media3Version
+    implementation 'androidx.media3:media3-ui:' + media3Version
+    implementation 'androidx.room:room-runtime:2.6.1'
+    implementation 'cat.ereza:customactivityoncrash:2.4.0'
+    implementation 'io.github.anilbeesetti:nextlib-media3ext:1.8.0-0.9.0'
+    implementation 'com.github.bassaer:materialdesigncolors:1.0.0'
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
+    implementation 'com.github.bumptech.glide:annotations:4.16.0'
+    implementation('com.github.bumptech.glide:avif-integration:4.16.0') { exclude group: 'org.aomedia.avif.android', module: 'avif' }
+    implementation 'com.github.bumptech.glide:okhttp3-integration:4.16.0'
+    implementation 'com.github.ctiao:dfm:0.9.25'
+    implementation 'com.github.devin1014.DLNA-Cast:dmc:v2.0.0'
+    implementation 'com.github.devin1014.DLNA-Cast:dmr:v2.0.0'
+    implementation 'com.github.jahirfiquitiva:TextDrawable:1.0.3'
+    implementation 'com.github.thegrizzlylabs:sardine-android:0.9'
+    implementation 'com.github.teamnewpipe:NewPipeExtractor:v0.24.8'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.guolindev.permissionx:permissionx:1.7.1'
+    implementation 'com.hierynomus:smbj:0.13.0'
+    implementation 'io.antmedia:rtmp-client:3.1.0'
+    implementation 'javax.servlet:javax.servlet-api:3.1.0'
+    implementation 'org.aomedia.avif.android:avif:1.1.1.14d8e3c4'
+    implementation 'org.eclipse.jetty:jetty-client:8.1.22.v20160922'
+    implementation('org.eclipse.jetty:jetty-server:8.1.22.v20160922') { exclude group: 'org.eclipse.jetty.orbit', module: 'javax.servlet' }
+    implementation('org.eclipse.jetty:jetty-servlet:8.1.22.v20160922') { exclude group: 'org.eclipse.jetty.orbit', module: 'javax.servlet' }
+    implementation 'org.fourthline.cling:cling-core:2.1.1'
+    implementation 'org.fourthline.cling:cling-support:2.1.1'
+    implementation 'org.greenrobot:eventbus:3.3.1'
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    implementation('org.simpleframework:simple-xml:2.7.1') { exclude group: 'stax', module: 'stax-api' exclude group: 'xpp3', module: 'xpp3' }
+    leanbackImplementation 'androidx.leanback:leanback:1.2.0'
+    leanbackImplementation 'com.github.JessYanCoding:AndroidAutoSize:1.2.1'
+    mobileImplementation 'androidx.biometric:biometric:1.1.0'
+    mobileImplementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    mobileImplementation 'com.google.android.flexbox:flexbox:3.0.0'
+    mobileImplementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
+    tabletImplementation 'androidx.biometric:biometric:1.1.0'
+    tabletImplementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    tabletImplementation 'com.google.android.flexbox:flexbox:3.0.0'
+    tabletImplementation('com.journeyapps:zxing-android-embedded:4.3.0') { transitive = false }
+    annotationProcessor 'androidx.room:room-compiler:2.6.1'
+    annotationProcessor 'org.greenrobot:eventbus-annotation-processor:3.3.1'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+    implementation 'com.airbnb.android:lottie:5.2.0'
+    // MPV 播放器 — 如需启用，请从 https://github.com/mpv-android/mpv-android 获取 AAR
+    // 放入 app/libs/ 目录后取消下面注释：
+    // implementation fileTree(dir: "libs", include: ["*.aar"])
+    // 注意：MpvPlayer 类已内置优雅降级，库不存在时自动使用 ExoPlayer
+    // 加密存储 (用于 WebDAV 密码等敏感信息)
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+}

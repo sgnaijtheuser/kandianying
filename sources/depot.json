@@ -1,0 +1,12 @@
+{
+  "storeHouse": [
+    {
+      "sourceName": "看电影 · 自动精选仓（全网测活）",
+      "sourceUrl": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json"
+    },
+    {
+      "sourceName": "看电影 · 国内加速镜像仓",
+      "sourceUrl": "https://ghfast.top/https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="kdy_home_pad_h">24dp</dimen>
+    <dimen name="kdy_spotlight_height">148dp</dimen>
+    <dimen name="kdy_spotlight_poster_w">82dp</dimen>
+    <dimen name="kdy_spotlight_poster_h">118dp</dimen>
+    <dimen name="kdy_spotlight_title_size">20sp</dimen>
+</resources>

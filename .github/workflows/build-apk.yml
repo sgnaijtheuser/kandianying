@@ -1,0 +1,75 @@
+name: Build & Release KanDianYing APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare signing keystore
+        working-directory: android
+        run: |
+          mkdir -p keystore
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > keystore/release.jks
+            echo "STORE_PASSWORD=${{ secrets.STORE_PASSWORD }}" > gradle.properties.local
+            echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> gradle.properties.local
+            echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> gradle.properties.local
+          else
+            keytool -genkeypair -v -keystore keystore/release.jks -alias kandianying \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass kandianying2026 -keypass kandianying2026 \
+              -dname "CN=KanDianYing, OU=TV, O=KanDianYing, L=Home, ST=CN, C=CN"
+            printf "STORE_PASSWORD=kandianying2026\nKEY_ALIAS=kandianying\nKEY_PASSWORD=kandianying2026\n" > gradle.properties.local
+          fi
+
+      - name: Build Leanback TV Release APKs (ARM64 + ARMv7a)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleLeanbackArm64_v8aRelease assembleLeanbackArmeabi_v7aRelease --no-daemon
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/leanbackArm64_v8a/release/*.apk dist/
+          cp android/app/build/outputs/apk/leanbackArmeabi_v7a/release/*.apk dist/
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          name: 看电影 ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+          body: |
+            # leanback
+            - 极简影院风 16:9 宽屏与多尺寸自适应界面（智能流光头图）
+            - 内置云端自动找源测活（点播 + 4K网盘 + 全量直播）与失效自动切源
+            - 支持 APP 内一键检测与在线升级
+          files: dist/*.apk
