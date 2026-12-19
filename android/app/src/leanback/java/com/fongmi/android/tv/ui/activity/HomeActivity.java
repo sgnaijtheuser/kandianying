@@ -232,8 +232,17 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.result.observe(this, result -> {
             mAdapter.remove("progress");
-            if ((result == null || result.getList().isEmpty()) && tryNextPlayableSite()) {
-                return;
+            if (mSelectedTypeId.isEmpty() && result != null && result.getTypes() != null && !result.getTypes().isEmpty()) {
+                mHomeTypes = new ArrayList<>(result.getTypes());
+                renderCategories();
+            }
+            if (result == null || result.getList().isEmpty()) {
+                // Many TVBox spiders only return categories in homeContent() and put actual movies in categoryContent()!
+                if (mSelectedTypeId.isEmpty() && !mHomeTypes.isEmpty()) {
+                    loadCategory(mHomeTypes.get(0).getTypeId());
+                    return;
+                }
+                if (tryNextPlayableSite()) return;
             }
             mEmptySiteRetries = 0;
             addVideo(mResult = result);
@@ -259,8 +268,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void setAdapter() {
-        // Style 1: No clunky square XMBOX func row! All navigation lives cleanly in the top floating bar.
-        mAdapter.add(R.string.home_history);
+        // Style 1: Only add recommend header initially; history header is inserted only when non-empty!
         mAdapter.add(R.string.home_recommend);
         mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
     }
@@ -392,18 +400,18 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         TextView tv = new TextView(this);
         boolean active = typeId.equals(mSelectedTypeId);
         tv.setText(label);
-        tv.setTextSize(12);
+        tv.setTextSize(15);
         tv.setFocusable(true);
         tv.setClickable(true);
         tv.setBackgroundResource(active ? R.drawable.bg_pill_active : R.drawable.bg_glass_pill);
         if (active) tv.setTextColor(Color.parseColor("#FF0B0E16"));
         else tv.setTextColor(getResources().getColorStateList(R.color.color_pill_text, getTheme()));
-        int padH = ResUtil.dp2px(12);
-        int padV = ResUtil.dp2px(4);
+        int padH = ResUtil.dp2px(16);
+        int padV = ResUtil.dp2px(6);
         tv.setPadding(padH, padV, padH, padV);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMarginEnd(ResUtil.dp2px(6));
+        lp.setMarginEnd(ResUtil.dp2px(8));
         tv.setLayoutParams(lp);
         tv.setOnClickListener(v -> loadCategory(typeId));
         mBinding.categoryContainer.addView(tv);
@@ -473,13 +481,26 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                             " (cid=" + h.getCid() +
                             ", createTime=" + h.getCreateTime() + ")");
                 }
-                int historyIndex = getHistoryIndex();
-                int recommendIndex = getRecommendIndex();
-                boolean exist = recommendIndex - historyIndex == 2;
-                if (renew) mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
-                if ((items.isEmpty() && exist) || (renew && exist)) mAdapter.removeItems(historyIndex, 1);
-                if ((!items.isEmpty() && !exist) || (renew && exist)) mAdapter.add(historyIndex, new ListRow(mHistoryAdapter));
-                mHistoryAdapter.setItems(items, null);
+                int historyHeaderIdx = getHistoryHeaderIndex();
+                if (items.isEmpty()) {
+                    if (historyHeaderIdx != -1) {
+                        // Remove both row and header
+                        if (historyHeaderIdx + 1 < mAdapter.size() && mAdapter.get(historyHeaderIdx + 1) instanceof ListRow) {
+                            mAdapter.removeItems(historyHeaderIdx, 2);
+                        } else {
+                            mAdapter.removeItems(historyHeaderIdx, 1);
+                        }
+                    }
+                } else {
+                    if (renew) mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
+                    if (historyHeaderIdx == -1) {
+                        mAdapter.add(0, R.string.home_history);
+                        mAdapter.add(1, new ListRow(mHistoryAdapter));
+                    } else if (renew) {
+                        mAdapter.replace(historyHeaderIdx + 1, new ListRow(mHistoryAdapter));
+                    }
+                    mHistoryAdapter.setItems(items, null);
+                }
                 // 显示上次播放弹窗
                 checkLastWatchDialog(items);
             });
@@ -499,15 +520,24 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void clearHistory() {
-        mAdapter.removeItems(getHistoryIndex(), 1);
+        int h = getHistoryHeaderIndex();
+        if (h != -1) {
+            if (h + 1 < mAdapter.size() && mAdapter.get(h + 1) instanceof ListRow) mAdapter.removeItems(h, 2);
+            else mAdapter.removeItems(h, 1);
+        }
         App.execute(() -> History.delete(VodConfig.getCid()));
         mPresenter.setDelete(false);
         mHistoryAdapter.clear();
     }
 
-    private int getHistoryIndex() {
-        for (int i = 0; i < mAdapter.size(); i++) if (mAdapter.get(i).equals(R.string.home_history)) return i + 1;
+    private int getHistoryHeaderIndex() {
+        for (int i = 0; i < mAdapter.size(); i++) if (mAdapter.get(i).equals(R.string.home_history)) return i;
         return -1;
+    }
+
+    private int getHistoryIndex() {
+        int h = getHistoryHeaderIndex();
+        return h == -1 ? -1 : h + 1;
     }
 
     private int getRecommendIndex() {

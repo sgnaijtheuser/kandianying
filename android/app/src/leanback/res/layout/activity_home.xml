@@ -5,10 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_cinema_root"
+    android:fitsSystemWindows="true"
     android:keepScreenOn="true"
     android:orientation="vertical">
 
-    <!-- Row 1: Single Sleek Floating Cinema Top Bar (Replaces all clunky square TVBox buttons!) -->
+    <!-- Row 1: Properly scaled 960x540 TV Cinema Top Bar (Never overlaps status bar!) -->
     <LinearLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
@@ -18,23 +19,23 @@
         android:paddingStart="@dimen/kdy_home_pad_h"
         android:paddingTop="14dp"
         android:paddingEnd="@dimen/kdy_home_pad_h"
-        android:paddingBottom="6dp">
+        android:paddingBottom="8dp">
 
         <!-- Brand Mark -->
         <TextView
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/bg_brand_icon"
             android:gravity="center"
             android:text="▶"
             android:textColor="@color/white"
-            android:textSize="12sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <ImageView
             android:id="@+id/logo"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_marginStart="8dp"
             android:visibility="gone"
             tools:src="@drawable/ic_logo" />
@@ -43,11 +44,11 @@
             android:id="@+id/brandName"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="12dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="14dp"
             android:text="@string/app_name"
             android:textColor="@color/white"
-            android:textSize="18sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <!-- Current Site Switcher Pill -->
@@ -58,40 +59,39 @@
             android:background="@drawable/bg_glass_pill"
             android:ellipsize="end"
             android:focusable="false"
-            android:maxWidth="180dp"
+            android:maxWidth="210dp"
             android:maxLines="1"
-            android:paddingStart="12dp"
-            android:paddingTop="5dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="5dp"
+            android:paddingStart="16dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="7dp"
             android:text="@string/app_name"
             android:textColor="@color/color_pill_text"
-            android:textSize="13sp" />
+            android:textSize="15sp" />
 
         <!-- Source Manager & Pin Default Source Pill -->
         <TextView
             android:id="@+id/btnDefaultSource"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="10dp"
             android:background="@drawable/bg_glass_pill"
             android:clickable="true"
             android:focusable="true"
-            android:paddingStart="12dp"
-            android:paddingTop="5dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="5dp"
+            android:paddingStart="15dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="15dp"
+            android:paddingBottom="7dp"
             android:text="📌 源/默认"
             android:textColor="@color/color_pill_text"
-            android:textSize="12sp" />
+            android:textSize="15sp" />
 
-        <!-- Flexible Spacer -->
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
 
-        <!-- Compact Right Utility Pills -->
+        <!-- Right Utility Pills -->
         <HorizontalScrollView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -110,92 +110,92 @@
                     android:background="@drawable/bg_glass_pill"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingStart="11dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="11dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="7dp"
                     android:text="🔍 搜索"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/btnNavLive"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_glass_pill"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingStart="11dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="11dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="7dp"
                     android:text="📺 直播"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/btnNavVod"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_glass_pill"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingStart="11dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="11dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="7dp"
                     android:text="🎬 筛选"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/btnNavKeep"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_glass_pill"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingStart="11dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="11dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="7dp"
                     android:text="★ 收藏"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/btnNavSetting"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="8dp"
                     android:background="@drawable/bg_glass_pill"
                     android:clickable="true"
                     android:focusable="true"
-                    android:paddingStart="10dp"
-                    android:paddingTop="5dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="5dp"
+                    android:paddingStart="13dp"
+                    android:paddingTop="7dp"
+                    android:paddingEnd="13dp"
+                    android:paddingBottom="7dp"
                     android:text="⚙️"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="12sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:textColor="#99FFFFFF"
-                    android:textSize="13sp"
-                    tools:text="01:05" />
+                    android:layout_marginStart="12dp"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="16sp"
+                    tools:text="01:55" />
 
             </LinearLayout>
         </HorizontalScrollView>
     </LinearLayout>
 
-    <!-- Row 2: Dynamic Category Pill Strip (Auto-adapts to active source's categories!) -->
+    <!-- Row 2: Dynamic Category Pill Strip -->
     <HorizontalScrollView
         android:id="@+id/categoryScroll"
         android:layout_width="match_parent"
@@ -204,7 +204,7 @@
         android:paddingStart="@dimen/kdy_home_pad_h"
         android:paddingTop="2dp"
         android:paddingEnd="@dimen/kdy_home_pad_h"
-        android:paddingBottom="6dp"
+        android:paddingBottom="8dp"
         android:scrollbars="none"
         android:visibility="gone"
         tools:visibility="visible">
@@ -217,7 +217,7 @@
             android:orientation="horizontal" />
     </HorizontalScrollView>
 
-    <!-- Row 3: Smart Ambient Widescreen Spotlight (Apple TV / Infuse style, works with 100% vertical posters!) -->
+    <!-- Row 3: Smart Ambient Widescreen Spotlight -->
     <FrameLayout
         android:id="@+id/spotlightCard"
         android:layout_width="match_parent"
@@ -225,7 +225,7 @@
         android:layout_marginStart="@dimen/kdy_home_pad_h"
         android:layout_marginTop="2dp"
         android:layout_marginEnd="@dimen/kdy_home_pad_h"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="10dp"
         android:background="@drawable/bg_spotlight_card"
         android:clipToOutline="true"
         android:visibility="gone"
@@ -235,7 +235,7 @@
             android:id="@+id/spotlightBg"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:alpha="0.52"
+            android:alpha="0.55"
             android:scaleType="centerCrop" />
 
         <View
@@ -248,36 +248,36 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="22dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="22dp"
-            android:paddingBottom="12dp">
+            android:paddingStart="24dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingEnd="16dp">
+                android:paddingEnd="20dp">
 
                 <TextView
                     android:id="@+id/spotlightBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_glass_pill"
-                    android:paddingStart="10dp"
-                    android:paddingTop="2dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="2dp"
-                    android:textColor="#E6FFFFFF"
-                    android:textSize="11sp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="3dp"
+                    android:textColor="#F0FFFFFF"
+                    android:textSize="13sp"
                     tools:text="4K HDR · 自动优选" />
 
                 <TextView
                     android:id="@+id/spotlightTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/white"
@@ -289,17 +289,17 @@
                     android:id="@+id/spotlightMeta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="4dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="#B3FFFFFF"
-                    android:textSize="13sp"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="15sp"
                     tools:text="豆瓣热播 · 自动更新源正常" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
                     <TextView
@@ -309,30 +309,30 @@
                         android:background="@drawable/bg_btn_white_pill"
                         android:clickable="true"
                         android:focusable="true"
-                        android:paddingStart="18dp"
-                        android:paddingTop="6dp"
-                        android:paddingEnd="18dp"
-                        android:paddingBottom="6dp"
+                        android:paddingStart="22dp"
+                        android:paddingTop="8dp"
+                        android:paddingEnd="22dp"
+                        android:paddingBottom="8dp"
                         android:text="▶ 立即播放"
                         android:textColor="#FF0B0E16"
-                        android:textSize="13sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/btnSpotlightSearch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
+                        android:layout_marginStart="12dp"
                         android:background="@drawable/bg_glass_pill"
                         android:clickable="true"
                         android:focusable="true"
-                        android:paddingStart="14dp"
-                        android:paddingTop="6dp"
-                        android:paddingEnd="14dp"
-                        android:paddingBottom="6dp"
+                        android:paddingStart="18dp"
+                        android:paddingTop="8dp"
+                        android:paddingEnd="18dp"
+                        android:paddingBottom="8dp"
                         android:text="↻ 聚合换源"
                         android:textColor="@color/color_pill_text"
-                        android:textSize="13sp" />
+                        android:textSize="15sp" />
 
                 </LinearLayout>
             </LinearLayout>
@@ -348,7 +348,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Row 4: Clean Poster Wall (No clunky square icon row!) -->
+    <!-- Row 4: Clean Poster Wall -->
     <com.fongmi.android.tv.ui.custom.ProgressLayout
         android:id="@+id/progressLayout"
         android:layout_width="match_parent"
