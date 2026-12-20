@@ -45,7 +45,7 @@ public class DisplayTextCleaner {
         if (TextUtils.isEmpty(raw)) return "";
         String s = raw.trim();
         if (ZERO_RATING_PATTERN.matcher(s).matches()) return "";
-        if ("null".equalsIgnoreCase(s) || "暂无".equals(s)) return "";
+        if ("null".equalsIgnoreCase(s) || "暂无".equals(s) || "暂无评分".equals(s) || "无评分".equals(s)) return "";
         return s;
     }
 
@@ -128,6 +128,9 @@ public class DisplayTextCleaner {
     public static String cleanHtml(String raw) {
         if (TextUtils.isEmpty(raw)) return "";
         String text = Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString();
-        return text.replaceAll("\\s{2,}", " ").trim();
+        text = text.replaceAll("\\s{2,}", " ").trim();
+        // Strip scraped trailing "收起" / "展开" / "...收起" UI artifacts from sites
+        text = text.replaceAll("[…\\.\\s]*(?:收起|展开|详情|全部)\\s*$", "").trim();
+        return text;
     }
 }
