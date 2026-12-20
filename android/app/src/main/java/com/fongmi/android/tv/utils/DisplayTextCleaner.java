@@ -4,7 +4,13 @@ import android.text.Html;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.bean.Site;
+import com.fongmi.android.tv.bean.Vod;
+import com.github.catvod.utils.Prefers;
+import com.github.catvod.utils.Util;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -57,6 +63,54 @@ public class DisplayTextCleaner {
                 || name.contains("公众号") && !name.contains("豆瓣")
                 || name.contains("设置Token")
                 || name.contains("商店");
+    }
+
+    public static boolean isMagnetSite(Site site) {
+        if (site == null) return false;
+        String name = site.getName() == null ? "" : site.getName().toLowerCase();
+        String api = site.getApi() == null ? "" : site.getApi().toLowerCase();
+        return name.contains("磁力") || name.contains("magnet") || api.contains("xb6v") || api.contains("magnet");
+    }
+
+    public static boolean isAdVod(Vod v) {
+        if (v == null) return true;
+        String name = v.getVodName() == null ? "" : v.getVodName();
+        String remarks = v.getVodRemarks() == null ? "" : v.getVodRemarks();
+        String combined = name + " " + remarks;
+        return combined.contains("公众号")
+                || combined.contains("防失联")
+                || combined.contains("扫码关注")
+                || combined.contains("免费分享")
+                || combined.contains("切勿上当")
+                || combined.contains("请勿付费")
+                || combined.contains("受骗购买");
+    }
+
+    private static String deadKey(String nodeUrl) {
+        return "kdy_dead_sites_" + Util.md5(nodeUrl == null ? "" : nodeUrl);
+    }
+
+    public static void markSiteEmpty(String nodeUrl, String siteKey) {
+        if (TextUtils.isEmpty(nodeUrl) || TextUtils.isEmpty(siteKey)) return;
+        String pref = deadKey(nodeUrl);
+        Set<String> set = new HashSet<>();
+        String cur = Prefers.getString(pref, "");
+        if (!cur.isEmpty()) set.addAll(Arrays.asList(cur.split(",")));
+        set.add(siteKey);
+        Prefers.put(pref, TextUtils.join(",", set));
+    }
+
+    public static boolean isSiteMarkedEmpty(String nodeUrl, String siteKey) {
+        if (TextUtils.isEmpty(nodeUrl) || TextUtils.isEmpty(siteKey)) return false;
+        String cur = Prefers.getString(deadKey(nodeUrl), "");
+        if (cur.isEmpty()) return false;
+        for (String s : cur.split(",")) if (siteKey.equals(s)) return true;
+        return false;
+    }
+
+    public static void clearDeadSites(String nodeUrl) {
+        if (TextUtils.isEmpty(nodeUrl)) return;
+        Prefers.put(deadKey(nodeUrl), "");
     }
 
     public static boolean isAdToast(String msg) {

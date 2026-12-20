@@ -4,6 +4,7 @@ import android.text.TextUtils;
 
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.impl.Process;
+import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.github.catvod.utils.Prefers;
 
 import java.util.Map;
@@ -27,8 +28,16 @@ public class Cache implements Process {
         String action = params.get("do");
         String rule = params.get("rule");
         String key = params.get("key");
-        if ("get".equals(action)) return Nano.ok(Prefers.getString(getKey(rule, key)));
-        if ("set".equals(action)) Prefers.put(getKey(rule, key), params.get("value"));
+        if ("get".equals(action)) {
+            String val = Prefers.getString(getKey(rule, key));
+            if (TextUtils.isEmpty(val)) val = CloudDriveManager.resolveForCacheKey(key);
+            return Nano.ok(val);
+        }
+        if ("set".equals(action)) {
+            String value = params.get("value");
+            Prefers.put(getKey(rule, key), value);
+            CloudDriveManager.captureFromCacheSet(key, value);
+        }
         if ("del".equals(action)) Prefers.remove(getKey(rule, key));
         return Nano.ok();
     }

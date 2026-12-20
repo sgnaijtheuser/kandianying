@@ -40,9 +40,12 @@ import com.fongmi.android.tv.ui.dialog.ProxyDialog;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.dialog.SyncSettingsDialog;
+import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.utils.AutoSourceManager;
+import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
+import com.fongmi.android.tv.utils.QRCode;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Github;
 import com.fongmi.android.tv.utils.Notify;
@@ -104,6 +107,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.wallUrl.setText(WallConfig.getDesc());
         mBinding.versionText.setText(BuildConfig.VERSION_NAME);
         mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
+        refreshCloudDriveSummary();
         setUpdateSourceText();
         setCacheText();
         setOtherText();
@@ -176,6 +180,13 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         });
     }
 
+    private void refreshCloudDriveSummary() {
+        int bound = CloudDriveManager.getBoundCount();
+        mBinding.cloudDriveText.setText(bound > 0
+                ? "已绑定 " + bound + " 个网盘 · 全源自动共享"
+                : "夸克 / 阿里 / UC / 115 · 一次配置全源共享");
+    }
+
     private void onCloudDrive(View view) {
         List<Site> tokenSites = new ArrayList<>();
         List<Site> allSites = VodConfig.get().getSites();
@@ -184,16 +195,17 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                 if (s == null || TextUtils.isEmpty(s.getKey())) continue;
                 String name = s.getName() == null ? "" : s.getName();
                 String api = s.getApi() == null ? "" : s.getApi();
-                if (api.contains("KungFu404") || name.contains("Token") || name.contains("配置") || name.contains("我的") && name.contains("网盘")) {
+                if (api.contains("KungFu404") || name.contains("Token") || name.contains("配置") || (name.contains("我的") && name.contains("网盘"))) {
                     tokenSites.add(s);
                 }
             }
         }
         List<String> items = new ArrayList<>();
+        items.add("统一网盘凭证中心（手机扫码一次配置，全源共享）");
         for (Site s : tokenSites) {
-            items.add("打开「" + DisplayTextCleaner.cleanName(s.getName()) + "」（扫码绑定夸克/阿里/UC/115）");
+            items.add("打开当前源「" + DisplayTextCleaner.cleanName(s.getName()) + "」（扫码登录并自动共享）");
         }
-        items.add("手机扫码局域网配置 / 推送（端口 9978）");
+        items.add("手机扫码局域网推送（端口 9978）");
 
         android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
             @Override
@@ -210,13 +222,15 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         };
 
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("网盘扫码登录配置")
+                .setTitle("网盘登录配置（全源共享）")
                 .setAdapter(adapter, (d, which) -> {
-                    if (which < tokenSites.size()) {
-                        Site target = tokenSites.get(which);
+                    if (which == 0) {
+                        showCloudQrDialog();
+                    } else if (which <= tokenSites.size()) {
+                        Site target = tokenSites.get(which - 1);
                         VodConfig.get().setHome(target);
                         RefreshEvent.video();
-                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(target.getName()) + "」，点击对应网盘即可扫码登录");
+                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(target.getName()) + "」，扫码登录后将自动同步给其他源");
                         finish();
                     } else {
                         PushActivity.start(this);
@@ -225,6 +239,47 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                 .setNegativeButton("关闭", null)
                 .create();
         dialog.show();
+        styleDarkDialog(dialog);
+    }
+
+    private void showCloudQrDialog() {
+        String cloudUrl = Server.get().getAddress() + "/cloud";
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int pad = ResUtil.dp2px(22);
+        box.setPadding(pad, ResUtil.dp2px(12), pad, ResUtil.dp2px(8));
+
+        android.widget.ImageView qr = new android.widget.ImageView(this);
+        qr.setImageBitmap(QRCode.getBitmap(cloudUrl, 240, 1));
+        android.widget.LinearLayout.LayoutParams qlp = new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(200), ResUtil.dp2px(200));
+        qr.setLayoutParams(qlp);
+        box.addView(qr);
+
+        android.widget.TextView urlTv = new android.widget.TextView(this);
+        urlTv.setText("局域网浏览器访问或扫码：\n" + cloudUrl + "\n（一次填入夸克/阿里/UC/115，自动同步所有主流源）");
+        urlTv.setTextColor(android.graphics.Color.parseColor("#B8C4DC"));
+        urlTv.setTextSize(13);
+        urlTv.setGravity(android.view.Gravity.CENTER);
+        urlTv.setPadding(0, ResUtil.dp2px(12), 0, 0);
+        box.addView(urlTv);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("统一网盘凭证中心")
+                .setView(box)
+                .setPositiveButton("本机浏览器打开", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(cloudUrl)));
+                    } catch (Throwable ignored) {
+                    }
+                })
+                .setNegativeButton("完成", (d, w) -> refreshCloudDriveSummary())
+                .create();
+        dialog.show();
+        styleDarkDialog(dialog);
+    }
+
+    private void styleDarkDialog(androidx.appcompat.app.AlertDialog dialog) {
         if (dialog.getWindow() != null) {
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
             bg.setColor(android.graphics.Color.parseColor("#F5101727"));
@@ -234,6 +289,8 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         }
         android.widget.TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
         if (titleTv != null) titleTv.setTextColor(android.graphics.Color.WHITE);
+        android.widget.Button posBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if (posBtn != null) posBtn.setTextColor(android.graphics.Color.parseColor("#FF60A5FA"));
         android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
         if (negBtn != null) negBtn.setTextColor(android.graphics.Color.parseColor("#B8C4DC"));
     }

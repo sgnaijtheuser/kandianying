@@ -64,7 +64,9 @@ import com.fongmi.android.tv.ui.presenter.ProgressPresenter;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.Clock;
+import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
+import com.fongmi.android.tv.utils.DoubanMetadataHelper;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
@@ -131,6 +133,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         Updater.get().start(this, false);
         mResult = Result.empty();
         Server.get().start();
+        App.execute(CloudDriveManager::syncAllToFiles);
         setupSpinnerAnim();
         installSpiderOverlayInterceptor();
         setRecyclerView();
@@ -357,9 +360,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.tabDrawerNodes.setTextColor(!mLeftTabSites ? Color.parseColor("#FF0B0E16") : Color.parseColor("#B3FFFFFF"));
         mBinding.nodeActionsBar.setVisibility(mLeftTabSites ? View.GONE : View.VISIBLE);
 
-        String curNodeName = DisplayTextCleaner.cleanName(VodConfig.getDesc());
-        String syncTime = AutoSourceManager.getLastSyncTimeFormatted();
-        mBinding.tvLeftDrawerSub.setText((TextUtils.isEmpty(curNodeName) ? "未连接节点" : curNodeName) + " · 更新 " + syncTime);
+        String curNodeName = DisplayTextCleaner.cleanName(
+                VodConfig.getDesc().replace("[海外直连]", "").replace("[仅国内]", "").trim());
+        mBinding.tvLeftDrawerSub.setText(TextUtils.isEmpty(curNodeName) ? "当前节点：未连接" : curNodeName);
+        mBinding.tvLeftDrawerUpdated.setText("上次更新：" + AutoSourceManager.getLastSyncTimeFormatted());
 
         boolean autoMode = TextUtils.isEmpty(AutoSourceManager.getPinnedDefaultUrl());
         mBinding.tvAutoBestLabel.setText(autoMode ? "自动优选 · 开" : "恢复自动优选");
@@ -378,9 +382,13 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             addDrawerEmptyHint("当前节点暂无站源，请切到「数据源节点」同步");
             return;
         }
+        String nodeUrl = VodConfig.getUrl();
         List<Site> cleanSites = new ArrayList<>();
         for (Site s : allSites) {
-            if (!DisplayTextCleaner.isJunkSite(s)) cleanSites.add(s);
+            if (DisplayTextCleaner.isJunkSite(s)) continue;
+            if (DisplayTextCleaner.isMagnetSite(s)) continue;
+            if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, s.getKey())) continue;
+            cleanSites.add(s);
         }
         if (cleanSites.isEmpty()) cleanSites = allSites;
 
@@ -474,7 +482,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
         String rawName = cfg.getDesc();
         boolean isCnOnly = rawName.contains("[仅国内]");
-        String displayTitle = rawName.replace("[海外直连]", "").replace("[仅国内]", "").trim();
+        String siteCountTag = "";
+        Matcher cm = Pattern.compile("(\\d+站)").matcher(rawName);
+        if (cm.find()) siteCountTag = cm.group(1);
+        String displayTitle = rawName
+                .replace("[海外直连]", "")
+                .replace("[仅国内]", "")
+                .replaceAll("\\s*[·•]?\\s*\\d+站", "")
+                .trim();
         displayTitle = DisplayTextCleaner.cleanName(displayTitle);
 
         TextView tvName = new TextView(this);
@@ -504,6 +519,23 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         badge.setBackground(bg);
         badge.setPadding(ResUtil.dp2px(6), ResUtil.dp2px(1), ResUtil.dp2px(6), ResUtil.dp2px(1));
         metaRow.addView(badge);
+
+        if (!TextUtils.isEmpty(siteCountTag)) {
+            TextView cntBadge = new TextView(this);
+            cntBadge.setText(siteCountTag.replace("站", " 个站源"));
+            cntBadge.setTextSize(10);
+            cntBadge.setTextColor(Color.parseColor("#FFB8C4DC"));
+            GradientDrawable cbg = new GradientDrawable();
+            cbg.setCornerRadius(ResUtil.dp2px(4));
+            cbg.setColor(Color.parseColor("#1AFFFFFF"));
+            cntBadge.setBackground(cbg);
+            cntBadge.setPadding(ResUtil.dp2px(6), ResUtil.dp2px(1), ResUtil.dp2px(6), ResUtil.dp2px(1));
+            LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cblp.setMarginStart(ResUtil.dp2px(6));
+            cntBadge.setLayoutParams(cblp);
+            metaRow.addView(cntBadge);
+        }
 
         if (isPinned) {
             TextView defTag = new TextView(this);
@@ -693,16 +725,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void fetchFullVodDetailAsync(Vod baseVod, int token) {
         Site site = getHome();
-        if (site == null || site.isEmpty() || TextUtils.isEmpty(baseVod.getVodId()) || site.isIndex()) {
-            App.post(() -> {
-                if (token == mDetailRequestToken) bindVodDetailFields(baseVod, false);
-            });
-            return;
-        }
         App.execute(() -> {
             Vod full = null;
             try {
-                if (site.getType() == 3) {
+                if (site != null && !site.isEmpty() && !site.isIndex() && !TextUtils.isEmpty(baseVod.getVodId()) && site.getType() == 3) {
                     Spider spider = site.recent().spider();
                     String json = spider.detailContent(Collections.singletonList(baseVod.getVodId()));
                     Result res = Result.fromJson(json);
@@ -713,17 +739,72 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             } catch (Throwable ignored) {
             }
             final Vod resolved = full != null ? full : baseVod;
+
+            // Enrich missing rating / year / duration / director / actors / synopsis from Douban public API!
+            boolean needEnrich = TextUtils.isEmpty(resolved.getVodDirector())
+                    || TextUtils.isEmpty(resolved.getVodActor())
+                    || TextUtils.isEmpty(resolved.getVodYear())
+                    || TextUtils.isEmpty(resolved.getVodContent());
+            final DoubanMetadataHelper.Info douban = needEnrich
+                    ? DoubanMetadataHelper.fetch(resolved.getVodId(), resolved.getVodName())
+                    : null;
+
             App.post(() -> {
                 if (token != mDetailRequestToken || !mRightDrawerOpen || isFinishing() || isDestroyed()) return;
                 if (!TextUtils.isEmpty(resolved.getVodPic())) {
                     ImgUtil.rect(resolved.getVodName(), resolved.getVodPic(), mBinding.detailPoster);
                 }
+
+                // Merge rating/remarks
                 String rm = DisplayTextCleaner.cleanRemarks(resolved.getVodRemarks());
+                if (douban != null && !TextUtils.isEmpty(douban.rate) && !"0".equals(douban.rate) && !"0.0".equals(douban.rate)) {
+                    rm = TextUtils.isEmpty(rm) ? ("豆瓣 " + douban.rate + " 分") : (rm + " · 豆瓣 " + douban.rate);
+                }
                 if (!TextUtils.isEmpty(rm)) {
                     mBinding.detailBadge.setText(rm);
                     mBinding.detailBadge.setVisibility(View.VISIBLE);
                 }
-                bindVodDetailFields(resolved, false);
+
+                // Merge year / duration / region / types
+                List<String> metaParts = new ArrayList<>();
+                String year = !TextUtils.isEmpty(resolved.getVodYear()) ? resolved.getVodYear() : (douban != null ? douban.year : "");
+                String duration = douban != null ? douban.duration : "";
+                String area = !TextUtils.isEmpty(resolved.getVodArea()) ? resolved.getVodArea() : (douban != null ? douban.region : "");
+                String types = !TextUtils.isEmpty(resolved.getTypeName()) ? resolved.getTypeName() : (douban != null ? douban.types : "");
+                if (!TextUtils.isEmpty(year)) metaParts.add(year);
+                if (!TextUtils.isEmpty(duration)) metaParts.add(duration);
+                if (!TextUtils.isEmpty(area)) metaParts.add(area);
+                if (!TextUtils.isEmpty(types)) metaParts.add(types);
+                mBinding.detailMeta.setText(metaParts.isEmpty() ? "高清片源 · 点击下方立即播放" : TextUtils.join(" · ", metaParts));
+
+                // Merge director
+                String director = !TextUtils.isEmpty(resolved.getVodDirector()) ? resolved.getVodDirector() : (douban != null ? douban.directors : "");
+                if (!TextUtils.isEmpty(director)) {
+                    mBinding.detailDirector.setText("导演：" + director);
+                    mBinding.detailDirector.setVisibility(View.VISIBLE);
+                } else {
+                    mBinding.detailDirector.setVisibility(View.GONE);
+                }
+
+                // Merge actors
+                String actors = !TextUtils.isEmpty(resolved.getVodActor()) ? resolved.getVodActor() : (douban != null ? douban.actors : "");
+                if (!TextUtils.isEmpty(actors)) {
+                    mBinding.detailActors.setText("主演：" + actors);
+                    mBinding.detailActors.setVisibility(View.VISIBLE);
+                } else {
+                    mBinding.detailActors.setVisibility(View.GONE);
+                }
+
+                // Merge synopsis
+                String synopsis = DisplayTextCleaner.cleanHtml(resolved.getVodContent());
+                if (TextUtils.isEmpty(synopsis) && douban != null) synopsis = douban.intro;
+                if (!TextUtils.isEmpty(synopsis)) {
+                    mBinding.detailSynopsis.setText(synopsis);
+                } else {
+                    mBinding.detailSynopsis.setText(getHome().isIndex()
+                            ? "点击「立即播放」将自动并发搜索全网 4K 与高清线路。"
+                            : "该站点暂未提供文字简介，点击「立即播放」或「聚合换源」即可观看。");
+                }
             });
         });
     }
@@ -840,6 +921,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     loadCategory(mHomeTypes.get(0).getTypeId());
                     return;
                 }
+                // Remember empty site so it is filtered out from Left Drawer & Search!
+                if (getHome() != null && !getHome().getKey().isEmpty()) {
+                    DisplayTextCleaner.markSiteEmpty(VodConfig.getUrl(), getHome().getKey());
+                }
                 if (tryNextPlayableSite()) return;
             }
             mEmptySiteRetries = 0;
@@ -848,15 +933,18 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private boolean tryNextPlayableSite() {
-        if (mEmptySiteRetries >= 4) return false;
+        if (mEmptySiteRetries >= 6) return false;
         List<Site> sites = VodConfig.get().getSites();
         if (sites == null || sites.size() <= 1) return false;
+        String nodeUrl = VodConfig.getUrl();
         int cur = sites.indexOf(getHome());
         for (int step = 1; step < sites.size(); step++) {
             Site cand = sites.get((cur + step) % sites.size());
-            if (DisplayTextCleaner.isJunkSite(cand)) continue;
+            if (DisplayTextCleaner.isJunkSite(cand) || DisplayTextCleaner.isMagnetSite(cand)) continue;
+            if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, cand.getKey())) continue;
             mEmptySiteRetries++;
             VodConfig.get().setHome(cand);
+            mHomeTypes.clear();
             getVideo();
             return true;
         }
@@ -976,8 +1064,13 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void addVideo(Result result) {
         if (result == null || result.getList() == null) return;
+        List<Vod> cleanList = new ArrayList<>();
+        for (Vod v : result.getList()) {
+            if (!DisplayTextCleaner.isAdVod(v)) cleanList.add(v);
+        }
+        if (cleanList.isEmpty()) return;
         Style style = result.getStyle(getHome().getStyle());
-        for (List<Vod> items : Lists.partition(result.getList(), Product.getColumn(style))) {
+        for (List<Vod> items : Lists.partition(cleanList, Product.getColumn(style))) {
             ArrayObjectAdapter adapter = new ArrayObjectAdapter(new VodPresenter(this, style));
             adapter.setItems(items, null);
             mAdapter.add(new ListRow(adapter));

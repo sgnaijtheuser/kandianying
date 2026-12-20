@@ -30,6 +30,7 @@ import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.fragment.CollectFragment;
 import com.fongmi.android.tv.ui.presenter.CollectPresenter;
+import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.PauseExecutor;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.gson.reflect.TypeToken;
@@ -122,7 +123,16 @@ public class CollectActivity extends BaseActivity {
 
     private void setSite() {
         mSites = new ArrayList<>();
-        for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) mSites.add(site);
+        String nodeUrl = VodConfig.getUrl();
+        for (Site site : VodConfig.get().getSites()) {
+            if (!site.isSearchable()) continue;
+            if (DisplayTextCleaner.isJunkSite(site) || DisplayTextCleaner.isMagnetSite(site)) continue;
+            if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, site.getKey())) continue;
+            mSites.add(site);
+        }
+        if (mSites.isEmpty()) {
+            for (Site site : VodConfig.get().getSites()) if (site.isSearchable()) mSites.add(site);
+        }
         Site home = VodConfig.get().getHome();
         if (!mSites.contains(home)) return;
         mSites.remove(home);
@@ -133,7 +143,7 @@ public class CollectActivity extends BaseActivity {
         mAdapter.add(Collect.all());
         if (mExecutor != null) stop();
         mBinding.pager.getAdapter().notifyDataSetChanged();
-        mExecutor = new PauseExecutor(10);
+        mExecutor = new PauseExecutor(24);
         mBinding.result.setText(getString(R.string.collect_result, getKeyword()));
         for (Site site : mSites) mExecutor.execute(() -> search(site));
     }

@@ -240,21 +240,30 @@ def verify_spider_jar(config_url: str, data: bytes) -> tuple[bool, bool]:
         return False, False
 
 
+def count_sites_in_payload(data: bytes) -> int:
+    text = data.decode("utf-8", errors="ignore")
+    # Count unique "key": occurrences inside sites list
+    cnt = len(re.findall(r'"key"\s*:\s*"[^"]+"', text))
+    return cnt
+
+
 def probe_vod(item: dict) -> dict | None:
     url = item["url"].strip()
     try:
-        status, data, ms = http_get(url, ua=TVBOX_UA, timeout=8.0, max_bytes=300_000)
+        status, data, ms = http_get(url, ua=TVBOX_UA, timeout=8.0, max_bytes=400_000)
         if 200 <= status < 300 and is_valid_tvbox_payload(data):
             spider_ok, verified_jar = verify_spider_jar(url, data)
             if not spider_ok:
                 return None
             region = classify_vod_region(url, item["name"])
+            site_count = count_sites_in_payload(data)
             return {
                 "name": item["name"],
                 "url": url,
                 "tag": item.get("tag", "自动"),
                 "region": region,
                 "verified_jar": verified_jar,
+                "site_count": site_count,
                 "latency_ms": round(ms),
                 "size_bytes": len(data),
             }
@@ -372,21 +381,23 @@ def main() -> None:
             if res is not None:
                 verified_vods.append(res)
 
-    # Sort: Verified-JAR overseas sources with Douban/poster home first!
+    # Sort: Actively daily-updated high-quality nodes first (王二小 / 神秘大佬 / 潇洒 / 拾光 > aging static lists)!
     def vod_sort_key(v: dict) -> tuple[int, int, int, int]:
         jar_rank = 0 if v.get("verified_jar") else 1
         overseas_rank = 0 if v.get("region") == "海外直连" else 1
         name = v["name"]
-        if "OK线路" in name:
+        if "王二小" in name and "4K" in name:
             tier = 0
-        elif "王二小" in name:
+        elif "神秘大佬" in name or "潇洒" in name:
             tier = 1
-        elif any(k in name for k in ("拾光", "潇洒", "神秘大佬")):
+        elif "拾光" in name or "王二小" in name:
             tier = 2
         elif "4K" in name or "网盘" in name:
             tier = 3
-        else:
+        elif "OK线路" in name:
             tier = 4
+        else:
+            tier = 5
         return (jar_rank, overseas_rank, tier, v["latency_ms"])
 
     verified_vods.sort(key=vod_sort_key)
@@ -453,12 +464,17 @@ def main() -> None:
         m3u_lines.append(url)
     (OUT_DIR / "live.m3u").write_text("\n".join(m3u_lines) + "\n", encoding="utf-8")
 
-    # Write sources/vod_lines.json (TVBox / FongMi / XMBOX multi-line format)
+    # Write sources/vod_lines.json (TVBox / FongMi / XMBOX multi-line format, includes site count!)
+    def format_vod_name(v: dict) -> str:
+        cnt = v.get("site_count", 0)
+        cnt_part = f" · {cnt}站" if cnt > 0 else ""
+        return f"[{v['region']}] {v['name']}{cnt_part} ({v['latency_ms']}ms)"
+
     vod_lines_payload = {
         "urls": [
             {
                 "url": v["url"],
-                "name": f"[{v['region']}] {v['name']} ({v['latency_ms']}ms)",
+                "name": format_vod_name(v),
             }
             for v in verified_vods
         ]

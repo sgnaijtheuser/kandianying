@@ -25,10 +25,11 @@
             android:paddingStart="24dp"
             android:paddingEnd="24dp">
 
-            <!-- Brand Mark (Custom Vector, NO random third-party avatar) -->
+            <!-- Brand Mark Only (Clean cinema icon, no text clutter) -->
             <FrameLayout
                 android:layout_width="30dp"
                 android:layout_height="30dp"
+                android:layout_marginEnd="12dp"
                 android:background="@drawable/bg_brand_icon">
 
                 <ImageView
@@ -37,17 +38,6 @@
                     android:layout_gravity="center"
                     android:src="@drawable/ic_kdy_brand" />
             </FrameLayout>
-
-            <TextView
-                android:id="@+id/brandName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_marginEnd="14dp"
-                android:text="@string/app_name"
-                android:textColor="@color/white"
-                android:textSize="20sp"
-                android:textStyle="bold" />
 
             <!-- Unified Single Source & Node Drawer Trigger Pill -->
             <LinearLayout
@@ -360,8 +350,19 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:text="当前节点：加载中..."
-                        android:textColor="#8CFFFFFF"
+                        android:textColor="#B8C4DC"
                         android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tvLeftDrawerUpdated"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="上次更新：--"
+                        android:textColor="#7A94B8"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <FrameLayout
@@ -382,7 +383,7 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- Segmented Tab Switcher: 站源 | 数据源节点 -->
+            <!-- Segmented Tab Switcher: Left = 数据源节点 | Right = 站源列表 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="38dp"
@@ -390,6 +391,19 @@
                 android:background="@drawable/bg_segmented_track"
                 android:orientation="horizontal"
                 android:padding="3dp">
+
+                <TextView
+                    android:id="@+id/tabDrawerNodes"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="数据源节点"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tabDrawerSites"
@@ -402,19 +416,6 @@
                     android:gravity="center"
                     android:text="站源列表"
                     android:textColor="#FF0B0E16"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tabDrawerNodes"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="数据源节点"
-                    android:textColor="#B3FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>

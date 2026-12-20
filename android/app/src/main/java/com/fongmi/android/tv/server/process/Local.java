@@ -2,6 +2,7 @@ package com.fongmi.android.tv.server.process;
 
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.impl.Process;
+import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.github.catvod.utils.Path;
 import com.google.gson.JsonArray;
@@ -43,9 +44,12 @@ public class Local implements Process {
 
     private NanoHTTPD.Response getFile(Map<String, String> headers, String path) {
         try {
-            File file = Path.local(path.substring(5));
+            String relPath = path.substring(5);
+            File file = Path.local(relPath);
             if (file.isDirectory()) return getFolder(file);
             if (file.isFile()) return getFile(headers, file, NanoHTTPD.getMimeTypeForFile(path));
+            String sharedCred = CloudDriveManager.resolveForLocalPath(relPath);
+            if (sharedCred != null && !sharedCred.isEmpty()) return Nano.ok(sharedCred);
             throw new FileNotFoundException();
         } catch (Exception e) {
             return Nano.error(e.getMessage());
