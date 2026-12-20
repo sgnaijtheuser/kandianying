@@ -188,16 +188,14 @@ public class Updater {
         }
         Button pos = d.getButton(DialogInterface.BUTTON_POSITIVE);
         if (pos != null) {
-            pos.setTextColor(Color.parseColor("#FF0B0E16"));
-            GradientDrawable posBg = new GradientDrawable();
-            posBg.setColor(Color.WHITE);
-            posBg.setCornerRadius(ResUtil.dp2px(999));
-            pos.setBackground(posBg);
-            pos.setPadding(ResUtil.dp2px(20), ResUtil.dp2px(6), ResUtil.dp2px(20), ResUtil.dp2px(6));
+            pos.setTextColor(Color.parseColor("#FF60A5FA"));
+            pos.setTypeface(pos.getTypeface(), android.graphics.Typeface.BOLD);
+            pos.setTextSize(15);
         }
         Button neg = d.getButton(DialogInterface.BUTTON_NEGATIVE);
         if (neg != null) {
             neg.setTextColor(Color.parseColor("#B8C4DC"));
+            neg.setTextSize(15);
         }
     }
 
