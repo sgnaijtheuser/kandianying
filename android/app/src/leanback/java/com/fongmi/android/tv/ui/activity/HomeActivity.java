@@ -1,11 +1,20 @@
 package com.fongmi.android.tv.ui.activity;
 
+import android.animation.ObjectAnimator;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -18,11 +27,6 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.DataSource;
-import com.bumptech.glide.load.engine.GlideException;
-import com.bumptech.glide.request.RequestListener;
-import com.bumptech.glide.request.target.Target;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
@@ -34,6 +38,7 @@ import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Func;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Style;
@@ -50,9 +55,7 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
 import com.fongmi.android.tv.ui.custom.CustomSelector;
-import com.fongmi.android.tv.ui.custom.CustomTitleView;
 import com.fongmi.android.tv.ui.dialog.LastWatchToast;
-import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.presenter.FuncPresenter;
 import com.fongmi.android.tv.ui.presenter.HeaderPresenter;
 import com.fongmi.android.tv.ui.presenter.HistoryPresenter;
@@ -60,23 +63,30 @@ import com.fongmi.android.tv.ui.presenter.ProgressPresenter;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.Clock;
+import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
+import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.crawler.Spider;
 import com.github.catvod.net.OkHttp;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
+public class HomeActivity extends BaseActivity implements VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
+
+    private static final Pattern PERCENT_PATTERN = Pattern.compile("(\\d{1,3})%");
 
     private ActivityHomeBinding mBinding;
     private ArrayObjectAdapter mHistoryAdapter;
@@ -87,9 +97,16 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private Result mResult;
     private List<Class> mHomeTypes = new ArrayList<>();
     private String mSelectedTypeId = "";
-    private Vod mFeaturedVod;
     private int mEmptySiteRetries = 0;
     private Clock mClock;
+
+    // Drawer states
+    private boolean mLeftDrawerOpen = false;
+    private boolean mLeftTabSites = true; // true = 站源列表 (default 1B), false = 数据源节点
+    private boolean mRightDrawerOpen = false;
+    private Vod mDetailVod;
+    private int mDetailRequestToken = 0;
+    private ObjectAnimator mSpinnerAnim;
 
     private Site getHome() {
         return VodConfig.get().getHome();
@@ -113,91 +130,662 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         Updater.get().start(this, false);
         mResult = Result.empty();
         Server.get().start();
+        setupSpinnerAnim();
+        installSpiderOverlayInterceptor();
         setRecyclerView();
         setViewModel();
         setAdapter();
         initConfig();
-        setLogo();
     }
 
     @Override
     protected void initEvent() {
-        mBinding.title.setListener(this);
-        mBinding.btnDefaultSource.setOnClickListener(v -> showSourceManagerDialog());
+        // Unified Left Source/Node Drawer trigger
+        mBinding.btnSourceDrawer.setOnClickListener(v -> openLeftDrawer(true));
+        mBinding.btnCloseLeftDrawer.setOnClickListener(v -> closeLeftDrawer());
+        mBinding.leftDrawerOverlay.setOnClickListener(v -> closeLeftDrawer());
+        mBinding.tabDrawerSites.setOnClickListener(v -> switchLeftTab(true));
+        mBinding.tabDrawerNodes.setOnClickListener(v -> switchLeftTab(false));
+        mBinding.btnDrawerSync.setOnClickListener(v -> syncRemoteSources());
+        mBinding.btnDrawerAutoBest.setOnClickListener(v -> {
+            AutoSourceManager.clearPinnedDefault();
+            Notify.show("已恢复自动优选模式");
+            renderLeftDrawerContent();
+            syncRemoteSources();
+        });
+
+        // Right Movie Detail Drawer actions
+        mBinding.btnCloseRightDrawer.setOnClickListener(v -> closeRightDrawer());
+        mBinding.rightDrawerOverlay.setOnClickListener(v -> closeRightDrawer());
+        mBinding.btnDetailPlay.setOnClickListener(v -> playCurrentDetailVod());
+        mBinding.btnDetailSearch.setOnClickListener(v -> {
+            Vod target = mDetailVod;
+            closeRightDrawer();
+            if (target != null) CollectActivity.start(getActivity(), target.getVodName());
+        });
+        mBinding.btnDetailKeep.setOnClickListener(v -> toggleCurrentDetailKeep());
+
+        // Top-right 4 global actions
         mBinding.btnNavSearch.setOnClickListener(v -> SearchActivity.start(this));
         mBinding.btnNavLive.setOnClickListener(v -> LiveActivity.start(this));
-        mBinding.btnNavVod.setOnClickListener(v -> VodActivity.start(this, mResult.clear()));
         mBinding.btnNavKeep.setOnClickListener(v -> KeepActivity.start(this));
         mBinding.btnNavSetting.setOnClickListener(v -> SettingActivity.start(this));
-        mBinding.btnSpotlightPlay.setOnClickListener(v -> {
-            if (mFeaturedVod != null) onItemClick(mFeaturedVod);
-        });
-        mBinding.btnSpotlightSearch.setOnClickListener(v -> {
-            if (mFeaturedVod != null) CollectActivity.start(getActivity(), mFeaturedVod.getVodName());
-        });
+
+        // ZERO layout changes on scroll -> completely eliminates row-3 bounce-back bug!
         mBinding.recycler.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                boolean atTop = position <= 1;
-                mBinding.toolbar.setVisibility(atTop ? View.VISIBLE : View.GONE);
-                mBinding.categoryScroll.setVisibility(atTop && !mHomeTypes.isEmpty() ? View.VISIBLE : View.GONE);
-                mBinding.spotlightCard.setVisibility(atTop && mFeaturedVod != null ? View.VISIBLE : View.GONE);
-                if (mPresenter.isDelete()) setHistoryDelete(false);
+                if (mPresenter != null && mPresenter.isDelete()) setHistoryDelete(false);
             }
         });
     }
 
-    private void showSourceManagerDialog() {
+    // ==================== TINY BACKGROUND STATUS PILL & SPIDER OVERLAY INTERCEPTOR ====================
+
+    private void setupSpinnerAnim() {
+        mSpinnerAnim = ObjectAnimator.ofFloat(mBinding.bgStatusSpinner, View.ROTATION, 0f, 360f);
+        mSpinnerAnim.setDuration(900);
+        mSpinnerAnim.setRepeatCount(ObjectAnimator.INFINITE);
+        mSpinnerAnim.setInterpolator(new LinearInterpolator());
+    }
+
+    private void showBgStatus(String text) {
+        App.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            mBinding.bgStatusText.setText(text);
+            if (mBinding.bgStatusPill.getVisibility() != View.VISIBLE) {
+                mBinding.bgStatusPill.setVisibility(View.VISIBLE);
+                if (mSpinnerAnim != null && !mSpinnerAnim.isStarted()) mSpinnerAnim.start();
+            }
+        });
+    }
+
+    private void hideBgStatus() {
+        App.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (mSpinnerAnim != null && mSpinnerAnim.isRunning()) mSpinnerAnim.cancel();
+            mBinding.bgStatusPill.setVisibility(View.GONE);
+        });
+    }
+
+    /**
+     * Intercept intrusive full-width progress banners injected into DecorView by third-party spider jars
+     * (e.g. "正在下载 GO 多线程 50%"), hide the giant bar, and mirror its percentage in our tiny corner pill.
+     */
+    private void installSpiderOverlayInterceptor() {
+        View decor = getWindow() != null ? getWindow().getDecorView() : null;
+        if (!(decor instanceof ViewGroup)) return;
+        ViewGroup decorGroup = (ViewGroup) decor;
+        decorGroup.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+            @Override
+            public void onChildViewAdded(View parent, View child) {
+                inspectInjectedOverlay(child);
+            }
+
+            @Override
+            public void onChildViewRemoved(View parent, View child) {
+                if (Boolean.TRUE.equals(child.getTag(R.id.bgStatusPill))) {
+                    hideBgStatus();
+                }
+            }
+        });
+    }
+
+    private void inspectInjectedOverlay(View child) {
+        if (child == null || child.getId() == android.R.id.content || child.getId() == android.R.id.statusBarBackground || child.getId() == android.R.id.navigationBarBackground) {
+            return;
+        }
+        App.post(() -> {
+            String summary = extractOverlayDownloadText(child);
+            if (summary != null) {
+                child.setTag(R.id.bgStatusPill, Boolean.TRUE);
+                child.setVisibility(View.GONE);
+                showBgStatus(summary);
+                pollInjectedOverlay(child);
+            }
+        }, 120);
+    }
+
+    private void pollInjectedOverlay(View child) {
+        App.post(() -> {
+            if (isFinishing() || isDestroyed() || child.getParent() == null) {
+                hideBgStatus();
+                return;
+            }
+            if (child.getVisibility() != View.GONE) child.setVisibility(View.GONE);
+            String summary = extractOverlayDownloadText(child);
+            if (summary != null) {
+                showBgStatus(summary);
+                pollInjectedOverlay(child);
+            } else {
+                hideBgStatus();
+            }
+        }, 400);
+    }
+
+    private String extractOverlayDownloadText(View root) {
+        if (!(root instanceof ViewGroup)) return null;
+        StringBuilder sb = new StringBuilder();
+        boolean hasProgress = collectTextsAndProgress((ViewGroup) root, sb);
+        String text = sb.toString();
+        if (hasProgress || text.contains("正在下载") || text.contains("多线程") || text.contains("GO")) {
+            Matcher m = PERCENT_PATTERN.matcher(text);
+            if (m.find()) return "加速 " + m.group(1) + "%";
+            return "组件更新中";
+        }
+        return null;
+    }
+
+    private boolean collectTextsAndProgress(ViewGroup group, StringBuilder sb) {
+        boolean hasProgress = false;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View c = group.getChildAt(i);
+            if (c instanceof ProgressBar) {
+                hasProgress = true;
+                ProgressBar pb = (ProgressBar) c;
+                if (pb.getMax() > 0 && pb.getProgress() > 0) {
+                    int pct = Math.min(100, pb.getProgress() * 100 / pb.getMax());
+                    sb.append(" ").append(pct).append("%");
+                }
+            } else if (c instanceof TextView) {
+                CharSequence cs = ((TextView) c).getText();
+                if (cs != null) sb.append(" ").append(cs);
+            } else if (c instanceof ViewGroup) {
+                if (collectTextsAndProgress((ViewGroup) c, sb)) hasProgress = true;
+            }
+        }
+        return hasProgress;
+    }
+
+    // ==================== LEFT SLIDE-IN SOURCE & NODE DRAWER (1B) ====================
+
+    private void openLeftDrawer(boolean showSitesFirst) {
+        if (mRightDrawerOpen) closeRightDrawer();
+        mLeftTabSites = showSitesFirst;
+        mLeftDrawerOpen = true;
+        renderLeftDrawerContent();
+        mBinding.leftDrawerOverlay.setVisibility(View.VISIBLE);
+        mBinding.leftDrawerOverlay.setAlpha(0f);
+        mBinding.leftDrawerOverlay.animate().alpha(1f).setDuration(200).start();
+        mBinding.leftDrawerPanel.post(() -> {
+            float w = mBinding.leftDrawerPanel.getWidth();
+            if (w <= 0) w = ResUtil.dp2px(356);
+            mBinding.leftDrawerPanel.setTranslationX(-w);
+            mBinding.leftDrawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(230)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        });
+        if (mLeftTabSites) mBinding.tabDrawerSites.requestFocus();
+        else mBinding.tabDrawerNodes.requestFocus();
+    }
+
+    private void closeLeftDrawer() {
+        if (!mLeftDrawerOpen) return;
+        mLeftDrawerOpen = false;
+        float w = mBinding.leftDrawerPanel.getWidth();
+        if (w <= 0) w = ResUtil.dp2px(356);
+        mBinding.leftDrawerPanel.animate()
+                .translationX(-w)
+                .setDuration(180)
+                .start();
+        mBinding.leftDrawerOverlay.animate()
+                .alpha(0f)
+                .setDuration(180)
+                .withEndAction(() -> {
+                    mBinding.leftDrawerOverlay.setVisibility(View.GONE);
+                    mBinding.recycler.requestFocus();
+                })
+                .start();
+    }
+
+    private void switchLeftTab(boolean showSites) {
+        if (mLeftTabSites == showSites) return;
+        mLeftTabSites = showSites;
+        renderLeftDrawerContent();
+    }
+
+    private void renderLeftDrawerContent() {
+        // Style segmented tabs
+        mBinding.tabDrawerSites.setBackgroundResource(mLeftTabSites ? R.drawable.bg_pill_active : 0);
+        mBinding.tabDrawerSites.setTextColor(mLeftTabSites ? Color.parseColor("#FF0B0E16") : Color.parseColor("#B3FFFFFF"));
+        mBinding.tabDrawerNodes.setBackgroundResource(!mLeftTabSites ? R.drawable.bg_pill_active : 0);
+        mBinding.tabDrawerNodes.setTextColor(!mLeftTabSites ? Color.parseColor("#FF0B0E16") : Color.parseColor("#B3FFFFFF"));
+        mBinding.nodeActionsBar.setVisibility(mLeftTabSites ? View.GONE : View.VISIBLE);
+
+        String curNodeName = DisplayTextCleaner.cleanName(VodConfig.getDesc());
+        mBinding.tvLeftDrawerSub.setText(TextUtils.isEmpty(curNodeName) ? "当前节点：未连接" : "当前节点：" + curNodeName);
+
+        boolean autoMode = TextUtils.isEmpty(AutoSourceManager.getPinnedDefaultUrl());
+        mBinding.tvAutoBestLabel.setText(autoMode ? "自动优选 · 开" : "恢复自动优选");
+
+        if (mLeftTabSites) {
+            renderDrawerSites();
+        } else {
+            renderDrawerNodes();
+        }
+    }
+
+    private void renderDrawerSites() {
+        mBinding.leftDrawerList.removeAllViews();
+        List<Site> allSites = VodConfig.get().getSites();
+        if (allSites == null || allSites.isEmpty()) {
+            addDrawerEmptyHint("当前节点暂无站源，请切到「数据源节点」同步");
+            return;
+        }
+        List<Site> cleanSites = new ArrayList<>();
+        for (Site s : allSites) {
+            if (!DisplayTextCleaner.isJunkSite(s)) cleanSites.add(s);
+        }
+        if (cleanSites.isEmpty()) cleanSites = allSites;
+
+        Site active = getHome();
+        for (Site site : cleanSites) {
+            boolean selected = active != null && site.getKey().equals(active.getKey());
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setFocusable(true);
+            row.setClickable(true);
+            row.setSelected(selected);
+            row.setBackgroundResource(R.drawable.bg_drawer_item);
+            int padH = ResUtil.dp2px(14);
+            int padV = ResUtil.dp2px(11);
+            row.setPadding(padH, padV, padH, padV);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = ResUtil.dp2px(6);
+            row.setLayoutParams(rlp);
+
+            TextView tv = new TextView(this);
+            tv.setText(DisplayTextCleaner.cleanName(site.getName()));
+            tv.setTextColor(selected ? Color.WHITE : Color.parseColor("#D9E2F0"));
+            tv.setTextSize(14);
+            tv.setSingleLine(true);
+            tv.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            tv.setLayoutParams(tlp);
+            row.addView(tv);
+
+            if (selected) {
+                ImageView check = new ImageView(this);
+                check.setImageResource(R.drawable.ic_kdy_check);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ResUtil.dp2px(18), ResUtil.dp2px(18));
+                check.setLayoutParams(clp);
+                row.addView(check);
+            }
+
+            row.setOnClickListener(v -> {
+                setSite(site);
+                closeLeftDrawer();
+            });
+            mBinding.leftDrawerList.addView(row);
+        }
+    }
+
+    private void renderDrawerNodes() {
+        mBinding.leftDrawerList.removeAllViews();
         App.execute(() -> {
             List<Config> configs = Config.getAll(0);
             String currentUrl = VodConfig.getUrl();
             String pinnedUrl = AutoSourceManager.getPinnedDefaultUrl();
-            List<String> labels = new ArrayList<>();
-            labels.add("↻ 立即从云端同步最新源");
-            labels.add(pinnedUrl.isEmpty() ? "✓ 当前模式：自动优选健康源" : "🔄 恢复自动优选（取消默认源锁定）");
-            for (Config c : configs) {
-                if (c == null || c.isEmpty()) continue;
-                StringBuilder sb = new StringBuilder();
-                if (c.getUrl().equals(pinnedUrl)) sb.append("★ 默认 · ");
-                else if (c.getUrl().equals(currentUrl)) sb.append("● 当前 · ");
-                sb.append(c.getDesc());
-                labels.add(sb.toString());
-            }
             App.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle("数据源管理（点击设为默认源）")
-                        .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                            if (which == 0) {
-                                syncRemoteSources();
-                            } else if (which == 1) {
-                                AutoSourceManager.clearPinnedDefault();
-                                Notify.show("已切换为自动优选模式");
-                                syncRemoteSources();
-                            } else {
-                                int idx = which - 2;
-                                if (idx >= 0 && idx < configs.size()) {
-                                    Config chosen = configs.get(idx);
-                                    App.execute(() -> {
-                                        AutoSourceManager.pinDefaultSource(chosen);
-                                        App.post(() -> {
-                                            Notify.show("已设为默认源：" + chosen.getDesc());
-                                            AutoSourceManager.resetFailoverCounter();
-                                            initConfig();
-                                        });
-                                    });
-                                }
-                            }
-                        })
-                        .show();
+                if (isFinishing() || isDestroyed() || mLeftTabSites) return;
+                mBinding.leftDrawerList.removeAllViews();
+                if (configs == null || configs.isEmpty()) {
+                    addDrawerEmptyHint("暂无节点，请点击上方「云端同步」");
+                    return;
+                }
+                for (Config cfg : configs) {
+                    if (cfg == null || cfg.isEmpty()) continue;
+                    boolean isCurrent = cfg.getUrl().equals(currentUrl);
+                    boolean isPinned = cfg.getUrl().equals(pinnedUrl);
+                    mBinding.leftDrawerList.addView(buildNodeCard(cfg, isCurrent, isPinned));
+                }
             });
         });
     }
 
+    private View buildNodeCard(Config cfg, boolean isCurrent, boolean isPinned) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setSelected(isCurrent);
+        card.setBackgroundResource(R.drawable.bg_drawer_item);
+        int padH = ResUtil.dp2px(12);
+        int padV = ResUtil.dp2px(10);
+        card.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.bottomMargin = ResUtil.dp2px(7);
+        card.setLayoutParams(clp);
+
+        // Left info column
+        LinearLayout infoCol = new LinearLayout(this);
+        infoCol.setOrientation(LinearLayout.VERTICAL);
+        infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        String rawName = cfg.getDesc();
+        boolean isCnOnly = rawName.contains("[仅国内]");
+        String displayTitle = rawName.replace("[海外直连]", "").replace("[仅国内]", "").trim();
+        displayTitle = DisplayTextCleaner.cleanName(displayTitle);
+
+        TextView tvName = new TextView(this);
+        tvName.setText(displayTitle);
+        tvName.setTextColor(Color.WHITE);
+        tvName.setTextSize(14);
+        tvName.setSingleLine(true);
+        tvName.setEllipsize(TextUtils.TruncateAt.END);
+        infoCol.addView(tvName);
+
+        // Second row: region badge + status
+        LinearLayout metaRow = new LinearLayout(this);
+        metaRow.setOrientation(LinearLayout.HORIZONTAL);
+        metaRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = ResUtil.dp2px(4);
+        metaRow.setLayoutParams(mlp);
+
+        TextView badge = new TextView(this);
+        badge.setText(isCnOnly ? "仅国内" : "海外直连");
+        badge.setTextSize(10);
+        badge.setTextColor(Color.parseColor(isCnOnly ? "#FFFCD34D" : "#FF93C5FD"));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(ResUtil.dp2px(4));
+        bg.setColor(Color.parseColor(isCnOnly ? "#26F59E0B" : "#263B82F6"));
+        badge.setBackground(bg);
+        badge.setPadding(ResUtil.dp2px(6), ResUtil.dp2px(1), ResUtil.dp2px(6), ResUtil.dp2px(1));
+        metaRow.addView(badge);
+
+        if (isPinned) {
+            TextView defTag = new TextView(this);
+            defTag.setText("默认源");
+            defTag.setTextSize(10);
+            defTag.setTextColor(Color.parseColor("#FFFBBF24"));
+            LinearLayout.LayoutParams dtp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dtp.setMarginStart(ResUtil.dp2px(6));
+            defTag.setLayoutParams(dtp);
+            metaRow.addView(defTag);
+        } else if (isCurrent) {
+            TextView curTag = new TextView(this);
+            curTag.setText("当前使用");
+            curTag.setTextSize(10);
+            curTag.setTextColor(Color.parseColor("#FF60A5FA"));
+            LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ctp.setMarginStart(ResUtil.dp2px(6));
+            curTag.setLayoutParams(ctp);
+            metaRow.addView(curTag);
+        }
+        infoCol.addView(metaRow);
+        card.addView(infoCol);
+
+        // Independent Star-Pin Default Button
+        FrameLayout pinBtn = new FrameLayout(this);
+        pinBtn.setFocusable(true);
+        pinBtn.setClickable(true);
+        pinBtn.setBackgroundResource(R.drawable.bg_glass_pill);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ResUtil.dp2px(32), ResUtil.dp2px(32));
+        plp.setMarginStart(ResUtil.dp2px(8));
+        pinBtn.setLayoutParams(plp);
+        ImageView pinIcon = new ImageView(this);
+        pinIcon.setImageResource(isPinned ? R.drawable.ic_kdy_pin_filled : R.drawable.ic_kdy_pin);
+        if (!isPinned) pinIcon.setColorFilter(Color.parseColor("#99FFFFFF"));
+        FrameLayout.LayoutParams pilp = new FrameLayout.LayoutParams(ResUtil.dp2px(16), ResUtil.dp2px(16), Gravity.CENTER);
+        pinIcon.setLayoutParams(pilp);
+        pinBtn.addView(pinIcon);
+
+        pinBtn.setOnClickListener(v -> App.execute(() -> {
+            if (isPinned) {
+                AutoSourceManager.clearPinnedDefault();
+                App.post(() -> {
+                    Notify.show("已取消默认源锁定");
+                    renderLeftDrawerContent();
+                });
+            } else {
+                AutoSourceManager.pinDefaultSource(cfg);
+                App.post(() -> {
+                    Notify.show("已设为默认源：" + DisplayTextCleaner.cleanName(cfg.getDesc()));
+                    AutoSourceManager.resetFailoverCounter();
+                    renderLeftDrawerContent();
+                    initConfig();
+                });
+            }
+        }));
+        card.addView(pinBtn);
+
+        // Click node card -> switch node immediately & show its sites!
+        card.setOnClickListener(v -> App.execute(() -> {
+            cfg.update();
+            App.post(() -> {
+                AutoSourceManager.resetFailoverCounter();
+                mLeftTabSites = true;
+                closeLeftDrawer();
+                initConfig();
+            });
+        }));
+
+        // Long press on TV remote -> pin as default!
+        card.setOnLongClickListener(v -> {
+            pinBtn.performClick();
+            return true;
+        });
+
+        return card;
+    }
+
+    private void addDrawerEmptyHint(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor("#8CFFFFFF"));
+        tv.setTextSize(13);
+        tv.setPadding(ResUtil.dp2px(8), ResUtil.dp2px(20), ResUtil.dp2px(8), ResUtil.dp2px(20));
+        mBinding.leftDrawerList.addView(tv);
+    }
+
+    // ==================== RIGHT SLIDE-IN MOVIE DETAIL DRAWER (1A + 2A) ====================
+
+    private void openRightDetailDrawer(Vod item) {
+        if (mLeftDrawerOpen) closeLeftDrawer();
+        mDetailVod = item;
+        mRightDrawerOpen = true;
+        int token = ++mDetailRequestToken;
+
+        // Immediately bind basic info + anti-hotlink poster via ImgUtil!
+        mBinding.detailTitle.setText(item.getVodName());
+        String cleanSite = DisplayTextCleaner.cleanName(getHome().getName());
+        mBinding.detailSiteBadge.setText(TextUtils.isEmpty(cleanSite) ? "影片详情" : "来自 · " + cleanSite);
+
+        String remark = DisplayTextCleaner.cleanRemarks(item.getVodRemarks());
+        if (!TextUtils.isEmpty(remark)) {
+            mBinding.detailBadge.setText(remark);
+            mBinding.detailBadge.setVisibility(View.VISIBLE);
+        } else {
+            mBinding.detailBadge.setVisibility(View.GONE);
+        }
+
+        // Uses ImgUtil.rect (handles Douban @Referer headers cleanly!)
+        ImgUtil.rect(item.getVodName(), item.getVodPic(), mBinding.detailPoster);
+
+        bindVodDetailFields(item, true);
+        refreshDetailKeepIcon(item);
+
+        // Smooth slide-in animation from right
+        mBinding.rightDrawerOverlay.setVisibility(View.VISIBLE);
+        mBinding.rightDrawerOverlay.setAlpha(0f);
+        mBinding.rightDrawerOverlay.animate().alpha(1f).setDuration(200).start();
+        mBinding.rightDrawerPanel.post(() -> {
+            float w = mBinding.rightDrawerPanel.getWidth();
+            if (w <= 0) w = ResUtil.dp2px(410);
+            mBinding.rightDrawerPanel.setTranslationX(w);
+            mBinding.rightDrawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(230)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+            mBinding.btnDetailPlay.requestFocus();
+        });
+
+        // Async fetch full movie details (director, actors, year, area, synopsis) without disturbing poster wall!
+        fetchFullVodDetailAsync(item, token);
+    }
+
+    private void closeRightDrawer() {
+        if (!mRightDrawerOpen) return;
+        mRightDrawerOpen = false;
+        float w = mBinding.rightDrawerPanel.getWidth();
+        if (w <= 0) w = ResUtil.dp2px(410);
+        mBinding.rightDrawerPanel.animate()
+                .translationX(w)
+                .setDuration(180)
+                .start();
+        mBinding.rightDrawerOverlay.animate()
+                .alpha(0f)
+                .setDuration(180)
+                .withEndAction(() -> {
+                    mBinding.rightDrawerOverlay.setVisibility(View.GONE);
+                    mBinding.recycler.requestFocus();
+                })
+                .start();
+    }
+
+    private void bindVodDetailFields(Vod v, boolean isInitial) {
+        List<String> metaParts = new ArrayList<>();
+        if (!TextUtils.isEmpty(v.getVodYear())) metaParts.add(v.getVodYear());
+        if (!TextUtils.isEmpty(v.getVodArea())) metaParts.add(v.getVodArea());
+        if (!TextUtils.isEmpty(v.getTypeName())) metaParts.add(v.getTypeName());
+        mBinding.detailMeta.setText(metaParts.isEmpty() ? (isInitial ? "正在读取影片信息..." : "高清片源 · 点击下方立即播放") : TextUtils.join(" · ", metaParts));
+
+        if (!TextUtils.isEmpty(v.getVodDirector())) {
+            mBinding.detailDirector.setText("导演：" + v.getVodDirector());
+            mBinding.detailDirector.setVisibility(View.VISIBLE);
+        } else {
+            mBinding.detailDirector.setVisibility(View.GONE);
+        }
+
+        if (!TextUtils.isEmpty(v.getVodActor())) {
+            mBinding.detailActors.setText("主演：" + v.getVodActor());
+            mBinding.detailActors.setVisibility(View.VISIBLE);
+        } else {
+            mBinding.detailActors.setVisibility(View.GONE);
+        }
+
+        String synopsis = DisplayTextCleaner.cleanHtml(v.getVodContent());
+        if (!TextUtils.isEmpty(synopsis)) {
+            mBinding.detailSynopsis.setText(synopsis);
+        } else if (isInitial) {
+            mBinding.detailSynopsis.setText("正在获取剧情简介...");
+        } else {
+            mBinding.detailSynopsis.setText(getHome().isIndex()
+                    ? "当前为豆瓣推荐榜单，点击「立即播放」将自动全网并发聚合 4K 与高清线路。"
+                    : "该站点暂未提供文字简介，点击「立即播放」即可观看或使用「聚合换源」搜索更多清晰度。");
+        }
+    }
+
+    private void fetchFullVodDetailAsync(Vod baseVod, int token) {
+        Site site = getHome();
+        if (site == null || site.isEmpty() || TextUtils.isEmpty(baseVod.getVodId()) || site.isIndex()) {
+            App.post(() -> {
+                if (token == mDetailRequestToken) bindVodDetailFields(baseVod, false);
+            });
+            return;
+        }
+        App.execute(() -> {
+            Vod full = null;
+            try {
+                if (site.getType() == 3) {
+                    Spider spider = site.recent().spider();
+                    String json = spider.detailContent(Collections.singletonList(baseVod.getVodId()));
+                    Result res = Result.fromJson(json);
+                    if (res != null && res.getList() != null && !res.getList().isEmpty()) {
+                        full = res.getList().get(0);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            final Vod resolved = full != null ? full : baseVod;
+            App.post(() -> {
+                if (token != mDetailRequestToken || !mRightDrawerOpen || isFinishing() || isDestroyed()) return;
+                if (!TextUtils.isEmpty(resolved.getVodPic())) {
+                    ImgUtil.rect(resolved.getVodName(), resolved.getVodPic(), mBinding.detailPoster);
+                }
+                String rm = DisplayTextCleaner.cleanRemarks(resolved.getVodRemarks());
+                if (!TextUtils.isEmpty(rm)) {
+                    mBinding.detailBadge.setText(rm);
+                    mBinding.detailBadge.setVisibility(View.VISIBLE);
+                }
+                bindVodDetailFields(resolved, false);
+            });
+        });
+    }
+
+    private void playCurrentDetailVod() {
+        Vod item = mDetailVod;
+        closeRightDrawer();
+        if (item == null) return;
+        if (item.isAction()) mViewModel.action(getHome().getKey(), item.getAction());
+        else if (getHome().isIndex()) CollectActivity.start(getActivity(), item.getVodName());
+        else VideoActivity.start(this, getHome().getKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+    }
+
+    private String makeKeepKey(Vod item) {
+        return getHome().getKey() + AppDatabase.SYMBOL + item.getVodId();
+    }
+
+    private void refreshDetailKeepIcon(Vod item) {
+        if (item == null) return;
+        String key = makeKeepKey(item);
+        App.execute(() -> {
+            boolean kept = Keep.find(key) != null;
+            App.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mBinding.ivDetailKeep.setColorFilter(kept ? Color.parseColor("#FFFBBF24") : Color.parseColor("#D9E2F0"));
+            });
+        });
+    }
+
+    private void toggleCurrentDetailKeep() {
+        Vod item = mDetailVod;
+        if (item == null) return;
+        String key = makeKeepKey(item);
+        App.execute(() -> {
+            Keep exist = Keep.find(key);
+            if (exist != null) {
+                exist.delete();
+                App.post(() -> {
+                    Notify.show("已取消收藏");
+                    refreshDetailKeepIcon(item);
+                });
+            } else {
+                Keep k = new Keep();
+                k.setKey(key);
+                k.setCid(VodConfig.getCid());
+                k.setSiteName(DisplayTextCleaner.cleanName(getHome().getName()));
+                k.setVodName(item.getVodName());
+                k.setVodPic(item.getVodPic());
+                k.setCreateTime(System.currentTimeMillis());
+                k.save();
+                App.post(() -> {
+                    Notify.show("已加入收藏");
+                    refreshDetailKeepIcon(item);
+                });
+            }
+        });
+    }
+
+    // ==================== CORE DATA & SOURCE SYNC ====================
+
     private void syncRemoteSources() {
-        Notify.show("正在同步最新点播、4K网盘与直播源...");
+        showBgStatus("同步中...");
         AutoSourceManager.bootstrapIfNeeded(true, (count, activeChanged, message) -> {
+            hideBgStatus();
             if (!message.isEmpty()) Notify.show(message);
+            if (mLeftDrawerOpen) renderLeftDrawerContent();
             if (activeChanged || count > 0) {
                 AutoSourceManager.resetFailoverCounter();
                 initConfig();
@@ -237,7 +825,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 renderCategories();
             }
             if (result == null || result.getList().isEmpty()) {
-                // Many TVBox spiders only return categories in homeContent() and put actual movies in categoryContent()!
                 if (mSelectedTypeId.isEmpty() && !mHomeTypes.isEmpty()) {
                     loadCategory(mHomeTypes.get(0).getTypeId());
                     return;
@@ -256,9 +843,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         int cur = sites.indexOf(getHome());
         for (int step = 1; step < sites.size(); step++) {
             Site cand = sites.get((cur + step) % sites.size());
-            if (cand == null || cand.getKey().isEmpty()) continue;
-            String api = cand.getApi() == null ? "" : cand.getApi();
-            if (api.contains("LocalFile") || api.contains("KungFu404") || api.contains("Market") || api.contains("Push")) continue;
+            if (DisplayTextCleaner.isJunkSite(cand)) continue;
             mEmptySiteRetries++;
             VodConfig.get().setHome(cand);
             getVideo();
@@ -268,7 +853,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void setAdapter() {
-        // Style 1: Only add recommend header initially; history header is inserted only when non-empty!
         mAdapter.add(R.string.home_recommend);
         mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
     }
@@ -295,7 +879,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         return new Callback() {
             @Override
             public void success(String result) {
-                Notify.show(result);
+                // Suppress annoying third-party ad/warning Toasts ("本接口免费分享！切勿上当！")
+                if (!DisplayTextCleaner.isAdToast(result)) {
+                    Notify.show(result);
+                }
             }
 
             @Override
@@ -307,7 +894,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 getHistory();
                 getVideo();
                 setFocus();
-                setLogo();
             }
 
             @Override
@@ -322,7 +908,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void loadLive(String url) {
-        // Config 读数据库移到后台线程，读完后回主线程加载直播配置
         App.execute(() -> {
             Config config = Config.find(url, 1);
             App.post(() -> LiveConfig.load(config, new Callback() {
@@ -336,16 +921,29 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void setFocus() {
         setLoading(false);
-        App.post(() -> mBinding.title.setFocusable(true), 500);
-        if (!mBinding.title.hasFocus()) mBinding.recycler.requestFocus();
+        if (!mLeftDrawerOpen && !mRightDrawerOpen) mBinding.recycler.requestFocus();
+    }
+
+    private void updateTopSourcePill() {
+        String siteName = DisplayTextCleaner.cleanName(getHome().getName());
+        String nodeName = DisplayTextCleaner.cleanName(
+                VodConfig.getDesc().replace("[海外直连]", "").replace("[仅国内]", "").replaceAll("\\(\\d+ms\\)", "").trim());
+        String label;
+        if (!TextUtils.isEmpty(nodeName) && !TextUtils.isEmpty(siteName)) {
+            label = nodeName + " · " + siteName;
+        } else if (!TextUtils.isEmpty(siteName)) {
+            label = siteName;
+        } else {
+            label = "选择片源";
+        }
+        mBinding.tvCurrentSource.setText(label);
     }
 
     private void getVideo() {
         mResult = Result.empty();
         mSelectedTypeId = "";
+        updateTopSourcePill();
         int index = getRecommendIndex();
-        String title = getHome().getName();
-        mBinding.title.setText(title.isEmpty() ? ResUtil.getString(R.string.app_name) : title);
         if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
         if (getHome().getKey().isEmpty()) return;
         mViewModel.homeContent();
@@ -366,11 +964,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void addVideo(Result result) {
-        if (mSelectedTypeId.isEmpty() && result != null && result.getTypes() != null && !result.getTypes().isEmpty()) {
-            mHomeTypes = new ArrayList<>(result.getTypes());
-            renderCategories();
-        }
-        updateSpotlight(result);
+        if (result == null || result.getList() == null) return;
         Style style = result.getStyle(getHome().getStyle());
         for (List<Vod> items : Lists.partition(result.getList(), Product.getColumn(style))) {
             ArrayObjectAdapter adapter = new ArrayObjectAdapter(new VodPresenter(this, style));
@@ -387,11 +981,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         }
         mBinding.categoryScroll.setVisibility(View.VISIBLE);
         addCategoryPill("推荐", "");
-        int limit = Math.min(mHomeTypes.size(), 12);
+        int limit = Math.min(mHomeTypes.size(), 14);
         for (int i = 0; i < limit; i++) {
             Class c = mHomeTypes.get(i);
             if (c != null && c.getTypeName() != null && !c.getTypeName().isEmpty()) {
-                addCategoryPill(c.getTypeName(), c.getTypeId());
+                addCategoryPill(DisplayTextCleaner.cleanName(c.getTypeName()), c.getTypeId());
             }
         }
     }
@@ -400,14 +994,14 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         TextView tv = new TextView(this);
         boolean active = typeId.equals(mSelectedTypeId);
         tv.setText(label);
-        tv.setTextSize(15);
+        tv.setTextSize(14);
         tv.setFocusable(true);
         tv.setClickable(true);
         tv.setBackgroundResource(active ? R.drawable.bg_pill_active : R.drawable.bg_glass_pill);
         if (active) tv.setTextColor(Color.parseColor("#FF0B0E16"));
         else tv.setTextColor(getResources().getColorStateList(R.color.color_pill_text, getTheme()));
-        int padH = ResUtil.dp2px(16);
-        int padV = ResUtil.dp2px(6);
+        int padH = ResUtil.dp2px(15);
+        int padV = ResUtil.dp2px(5);
         tv.setPadding(padH, padV, padH, padV);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -417,74 +1011,17 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mBinding.categoryContainer.addView(tv);
     }
 
-    private void updateSpotlight(Result result) {
-        if (result == null || result.getList() == null || result.getList().isEmpty()) {
-            mFeaturedVod = null;
-            mBinding.spotlightCard.setVisibility(View.GONE);
-            return;
-        }
-        Vod top = null;
-        for (Vod item : result.getList()) {
-            if (item != null && !item.isAction() && item.getVodName() != null && !item.getVodName().isEmpty()) {
-                top = item;
-                break;
-            }
-        }
-        mFeaturedVod = top;
-        if (top == null) {
-            mBinding.spotlightCard.setVisibility(View.GONE);
-            return;
-        }
-        mBinding.spotlightTitle.setText(top.getVodName());
-        String remarks = top.getVodRemarks();
-        mBinding.spotlightBadge.setText((remarks != null && !remarks.isEmpty()) ? remarks : "精选推荐");
-        String siteName = getHome().getName();
-        mBinding.spotlightMeta.setText((siteName.isEmpty() ? "看电影" : siteName) + " · 自动更新源正常");
-        String pic = top.getVodPic();
-        if (pic != null && !pic.isEmpty()) {
-            // Soft ambient glow derived from vertical poster (works for 100% of sources!)
-            Glide.with(this).load(UrlUtil.convert(pic)).override(64, 96).centerCrop().into(mBinding.spotlightBg);
-            Glide.with(this).load(UrlUtil.convert(pic)).centerCrop().into(mBinding.spotlightPoster);
-        }
-        boolean atTop = mBinding.recycler.getSelectedPosition() <= 0;
-        mBinding.spotlightCard.setVisibility(atTop ? View.VISIBLE : View.GONE);
-    }
-
-    private ListRow getFuncRow() {
-        ArrayObjectAdapter adapter = new ArrayObjectAdapter(new FuncPresenter(this));
-        adapter.add(Func.create(R.string.home_vod));
-        adapter.add(Func.create(R.string.home_live));
-        adapter.add(Func.create(R.string.home_search));
-        adapter.add(Func.create(R.string.home_keep));
-        adapter.add(Func.create(R.string.home_push));
-        adapter.add(Func.create(R.string.home_cast));
-        adapter.add(Func.create(R.string.home_setting));
-        return new ListRow(adapter);
-    }
-
     private void getHistory() {
         getHistory(false);
     }
 
     private void getHistory(boolean renew) {
-        // 获取所有视频源的观看记录（最近60天）移到后台线程，避免主线程访问 Room
         App.execute(() -> {
             List<History> items = History.getAll();
-            List<com.fongmi.android.tv.bean.History> allInDb = com.fongmi.android.tv.db.AppDatabase.get().getHistoryDao().findAllRecent(0);
             App.post(() -> {
-                com.github.catvod.utils.Logger.d("HomeActivity: 获取观看记录，共 " + items.size() + " 条");
-                if (items.size() < allInDb.size()) {
-                    com.github.catvod.utils.Logger.w("HomeActivity: 有 " + (allInDb.size() - items.size()) + " 条记录因为时间过滤被隐藏");
-                }
-                for (History h : items) {
-                    com.github.catvod.utils.Logger.d("HomeActivity: 记录 - " + h.getVodName() +
-                            " (cid=" + h.getCid() +
-                            ", createTime=" + h.getCreateTime() + ")");
-                }
                 int historyHeaderIdx = getHistoryHeaderIndex();
                 if (items.isEmpty()) {
                     if (historyHeaderIdx != -1) {
-                        // Remove both row and header
                         if (historyHeaderIdx + 1 < mAdapter.size() && mAdapter.get(historyHeaderIdx + 1) instanceof ListRow) {
                             mAdapter.removeItems(historyHeaderIdx, 2);
                         } else {
@@ -501,12 +1038,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                     }
                     mHistoryAdapter.setItems(items, null);
                 }
-                // 显示上次播放弹窗
                 checkLastWatchDialog(items);
             });
         });
     }
-    
+
     private void checkLastWatchDialog(List<History> items) {
         if (!items.isEmpty() && App.isAppJustLaunched()) {
             App.setAppLaunched();
@@ -553,34 +1089,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         this.loading = loading;
     }
 
-    private void setLogo() {
-        Config config = VodConfig.get().getConfig();
-        if (config == null) return;
-        Glide.with(App.get()).load(UrlUtil.convert(config.getLogo())).circleCrop().override(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL).listener(getListener()).into(mBinding.logo);
-    }
-
-    private RequestListener<Drawable> getListener() {
-        return new RequestListener<>() {
-            @Override
-            public boolean onLoadFailed(@Nullable GlideException e, Object model, @NonNull Target<Drawable> target, boolean isFirstResource) {
-                mBinding.logo.setVisibility(View.GONE);
-                return false;
-            }
-
-            @Override
-            public boolean onResourceReady(@NonNull Drawable resource, @NonNull Object model, Target<Drawable> target, @NonNull DataSource dataSource, boolean isFirstResource) {
-                mBinding.logo.setVisibility(View.VISIBLE);
-                return false;
-            }
-        };
-    }
-
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
         super.onRefreshEvent(event);
         switch (event.getType()) {
             case CONFIG:
-                setLogo();
+                updateTopSourcePill();
                 break;
             case VIDEO:
                 getVideo();
@@ -609,7 +1123,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 VideoActivity.push(this, event.getText());
                 break;
             case SYNC_SUCCESS:
-                // 扫码同步成功，显示提示
                 Notify.show("扫码同步成功");
                 break;
         }
@@ -670,9 +1183,12 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void onItemClick(Vod item) {
-        if (item.isAction()) mViewModel.action(getHome().getKey(), item.getAction());
-        else if (getHome().isIndex()) CollectActivity.start(getActivity(), item.getVodName());
-        else VideoActivity.start(this, getHome().getKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+        if (item.isAction()) {
+            mViewModel.action(getHome().getKey(), item.getAction());
+            return;
+        }
+        // Option 1A + 2A: Clicking / pressing OK on any movie smoothly slides in the Right Detail Drawer!
+        openRightDetailDrawer(item);
     }
 
     @Override
@@ -695,7 +1211,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         App.execute(item::delete);
         mHistoryAdapter.remove(item);
         if (mHistoryAdapter.size() > 0) return;
-        mAdapter.removeItems(getHistoryIndex(), 1);
+        int h = getHistoryHeaderIndex();
+        if (h != -1) {
+            if (h + 1 < mAdapter.size() && mAdapter.get(h + 1) instanceof ListRow) mAdapter.removeItems(h, 2);
+            else mAdapter.removeItems(h, 1);
+        }
         mPresenter.setDelete(false);
     }
 
@@ -706,29 +1226,19 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         return true;
     }
 
-    @Override
-    public void showDialog() {
-        SiteDialog.create(this).show();
-    }
-
-    @Override
-    public void onRefresh() {
-        getVideo();
-    }
-
-    @Override
     public void setSite(Site item) {
         VodConfig.get().setHome(item);
+        mHomeTypes.clear();
         getVideo();
-    }
-
-    @Override
-    public void onChanged() {
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isMenuKey(event)) showDialog();
+        if (KeyUtil.isMenuKey(event)) {
+            if (mLeftDrawerOpen) closeLeftDrawer();
+            else openLeftDrawer(true);
+            return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -751,7 +1261,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onBackPress() {
-        if (mBinding.progressLayout.isProgress()) {
+        if (mRightDrawerOpen) {
+            closeRightDrawer();
+        } else if (mLeftDrawerOpen) {
+            closeLeftDrawer();
+        } else if (mBinding.progressLayout.isProgress()) {
             mBinding.progressLayout.showContent();
         } else if (mPresenter.isDelete()) {
             setHistoryDelete(false);
@@ -764,6 +1278,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onDestroy() {
+        if (mSpinnerAnim != null) mSpinnerAnim.cancel();
         WallConfig.get().clear();
         LiveConfig.get().clear();
         VodConfig.get().clear();
