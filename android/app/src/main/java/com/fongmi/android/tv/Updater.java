@@ -2,11 +2,15 @@ package com.fongmi.android.tv;
 
 import android.app.Activity;
 import android.content.DialogInterface;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.text.format.DateUtils;
 import android.text.format.Formatter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 
@@ -129,6 +133,7 @@ public class Updater {
             }
         });
         dialog.show();
+        styleDarkCinemaDialog(dialog);
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(this::confirm);
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(this::cancel);
         int maxHeight = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.5f);
@@ -160,9 +165,40 @@ public class Updater {
             }
         });
         dialog.show();
+        styleDarkCinemaDialog(dialog);
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setVisibility(View.GONE);
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setText(R.string.update_confirm);
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v -> dismiss());
+    }
+
+    /** Apply sleek dark-glass cinema styling so the update dialog never flashes a bright white frame. */
+    private void styleDarkCinemaDialog(AlertDialog d) {
+        if (d == null) return;
+        if (d.getWindow() != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#F5101727"));
+            bg.setCornerRadius(ResUtil.dp2px(20));
+            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#2AFFFFFF"));
+            d.getWindow().setBackgroundDrawable(bg);
+        }
+        TextView titleView = d.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (titleView != null) {
+            titleView.setTextColor(Color.WHITE);
+            titleView.setTextSize(19);
+        }
+        Button pos = d.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (pos != null) {
+            pos.setTextColor(Color.parseColor("#FF0B0E16"));
+            GradientDrawable posBg = new GradientDrawable();
+            posBg.setColor(Color.WHITE);
+            posBg.setCornerRadius(ResUtil.dp2px(999));
+            pos.setBackground(posBg);
+            pos.setPadding(ResUtil.dp2px(20), ResUtil.dp2px(6), ResUtil.dp2px(20), ResUtil.dp2px(6));
+        }
+        Button neg = d.getButton(DialogInterface.BUTTON_NEGATIVE);
+        if (neg != null) {
+            neg.setTextColor(Color.parseColor("#B8C4DC"));
+        }
     }
 
     /** 下载中隐藏"更新"按钮、显示进度；暂停时显示"继续"；取消按钮始终可用 */

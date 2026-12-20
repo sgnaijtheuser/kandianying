@@ -3,7 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_cinema_root"
     android:fillViewport="true"
+    android:fitsSystemWindows="true"
     android:keepScreenOn="true"
     tools:ignore="NestedWeights">
 
@@ -25,7 +27,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="XMBOX"
+                android:text="看电影 · 设置"
                 android:textColor="@color/white"
                 android:textSize="24sp"
                 android:textStyle="bold" />
@@ -165,12 +167,78 @@
 
         </LinearLayout>
 
+        <!-- 上次源更新日期（点击立即同步云端测活源） -->
+        <LinearLayout
+            android:id="@+id/sourceSync"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/selector_item"
+            android:focusable="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:layout_weight="0.4"
+                android:text="上次源更新"
+                android:textColor="@color/white"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/sourceSyncText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="0.6"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:singleLine="true"
+                android:textColor="#FF93C5FD"
+                android:textSize="16sp"
+                tools:text="2026-12-20 14:10 · 点击同步" />
+        </LinearLayout>
+
+        <!-- 网盘扫码登录 / Token 配置 -->
+        <LinearLayout
+            android:id="@+id/cloudDrive"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/selector_item"
+            android:focusable="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:layout_weight="0.4"
+                android:text="网盘登录配置"
+                android:textColor="@color/white"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/cloudDriveText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="0.6"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:singleLine="true"
+                android:text="夸克 / 阿里 / UC / 115 · 点击配置"
+                android:textColor="#FFFCD34D"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- 壁纸设置已隐藏（保留 View ID 兼容原有绑定） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <LinearLayout
                 android:id="@+id/wall"

@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.activity;
 import android.animation.ObjectAnimator;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -22,8 +23,8 @@ import androidx.annotation.Nullable;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRow;
-import androidx.leanback.widget.OnChildViewHolderSelectedListener;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -171,11 +172,13 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.btnNavKeep.setOnClickListener(v -> KeepActivity.start(this));
         mBinding.btnNavSetting.setOnClickListener(v -> SettingActivity.start(this));
 
-        // ZERO layout changes on scroll -> completely eliminates row-3 bounce-back bug!
-        mBinding.recycler.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
+        // Standard RecyclerView scroll listener: clears sticky focus on touch drag -> 100% ZERO snap-back!
+        mBinding.recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
-            public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mPresenter != null && mPresenter.isDelete()) setHistoryDelete(false);
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    if (mPresenter != null && mPresenter.isDelete()) setHistoryDelete(false);
+                }
             }
         });
     }
@@ -355,7 +358,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.nodeActionsBar.setVisibility(mLeftTabSites ? View.GONE : View.VISIBLE);
 
         String curNodeName = DisplayTextCleaner.cleanName(VodConfig.getDesc());
-        mBinding.tvLeftDrawerSub.setText(TextUtils.isEmpty(curNodeName) ? "当前节点：未连接" : "当前节点：" + curNodeName);
+        String syncTime = AutoSourceManager.getLastSyncTimeFormatted();
+        mBinding.tvLeftDrawerSub.setText((TextUtils.isEmpty(curNodeName) ? "未连接节点" : curNodeName) + " · 更新 " + syncTime);
 
         boolean autoMode = TextUtils.isEmpty(AutoSourceManager.getPinnedDefaultUrl());
         mBinding.tvAutoBestLabel.setText(autoMode ? "自动优选 · 开" : "恢复自动优选");
@@ -812,8 +816,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), VodPresenter.class);
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), FuncPresenter.class);
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), HistoryPresenter.class);
+        mBinding.recycler.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter = new ArrayObjectAdapter(selector)));
-        mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
+        final int vSpace = ResUtil.dp2px(16);
+        mBinding.recycler.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                outRect.bottom = vSpace;
+            }
+        });
     }
 
     private void setViewModel() {
@@ -1269,8 +1280,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             mBinding.progressLayout.showContent();
         } else if (mPresenter.isDelete()) {
             setHistoryDelete(false);
-        } else if (mBinding.recycler.getSelectedPosition() != 0) {
-            mBinding.recycler.scrollToPosition(0);
+        } else if (mBinding.recycler.getLayoutManager() instanceof LinearLayoutManager && ((LinearLayoutManager) mBinding.recycler.getLayoutManager()).findFirstVisibleItemPosition() > 0) {
+            mBinding.recycler.smoothScrollToPosition(0);
         } else {
             finish();
         }

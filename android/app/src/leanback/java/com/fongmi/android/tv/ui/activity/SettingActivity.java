@@ -40,6 +40,8 @@ import com.fongmi.android.tv.ui.dialog.ProxyDialog;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.dialog.SyncSettingsDialog;
+import com.fongmi.android.tv.utils.AutoSourceManager;
+import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Github;
@@ -101,6 +103,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         mBinding.wallUrl.setText(WallConfig.getDesc());
         mBinding.versionText.setText(BuildConfig.VERSION_NAME);
+        mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
         setUpdateSourceText();
         setCacheText();
         setOtherText();
@@ -136,6 +139,8 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     protected void initEvent() {
         mBinding.vod.setOnClickListener(this::onVod);
         mBinding.live.setOnClickListener(this::onLive);
+        mBinding.sourceSync.setOnClickListener(this::onSourceSync);
+        mBinding.cloudDrive.setOnClickListener(this::onCloudDrive);
         mBinding.wall.setOnClickListener(this::onWall);
         mBinding.proxy.setOnClickListener(this::onProxy);
         mBinding.cache.setOnClickListener(this::onCache);
@@ -159,6 +164,78 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.quality.setOnClickListener(this::setQuality);
         mBinding.size.setOnClickListener(this::setSize);
         mBinding.doh.setOnClickListener(this::setDoh);
+    }
+
+    private void onSourceSync(View view) {
+        mBinding.sourceSyncText.setText("正在同步云端最新测活源...");
+        AutoSourceManager.bootstrapIfNeeded(true, (count, activeChanged, message) -> {
+            mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
+            mBinding.vodUrl.setText(VodConfig.getDesc());
+            if (!TextUtils.isEmpty(message)) Notify.show(message);
+            if (activeChanged) RefreshEvent.config();
+        });
+    }
+
+    private void onCloudDrive(View view) {
+        List<Site> tokenSites = new ArrayList<>();
+        List<Site> allSites = VodConfig.get().getSites();
+        if (allSites != null) {
+            for (Site s : allSites) {
+                if (s == null || TextUtils.isEmpty(s.getKey())) continue;
+                String name = s.getName() == null ? "" : s.getName();
+                String api = s.getApi() == null ? "" : s.getApi();
+                if (api.contains("KungFu404") || name.contains("Token") || name.contains("配置") || name.contains("我的") && name.contains("网盘")) {
+                    tokenSites.add(s);
+                }
+            }
+        }
+        List<String> items = new ArrayList<>();
+        for (Site s : tokenSites) {
+            items.add("打开「" + DisplayTextCleaner.cleanName(s.getName()) + "」（扫码绑定夸克/阿里/UC/115）");
+        }
+        items.add("手机扫码局域网配置 / 推送（端口 9978）");
+
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
+            @Override
+            public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                View v = super.getView(position, convertView, parent);
+                if (v instanceof android.widget.TextView) {
+                    android.widget.TextView tv = (android.widget.TextView) v;
+                    tv.setTextColor(android.graphics.Color.parseColor("#E6EEF8"));
+                    tv.setTextSize(15);
+                    tv.setPadding(ResUtil.dp2px(22), ResUtil.dp2px(14), ResUtil.dp2px(22), ResUtil.dp2px(14));
+                }
+                return v;
+            }
+        };
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("网盘扫码登录配置")
+                .setAdapter(adapter, (d, which) -> {
+                    if (which < tokenSites.size()) {
+                        Site target = tokenSites.get(which);
+                        VodConfig.get().setHome(target);
+                        RefreshEvent.video();
+                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(target.getName()) + "」，点击对应网盘即可扫码登录");
+                        finish();
+                    } else {
+                        PushActivity.start(this);
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .create();
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(android.graphics.Color.parseColor("#F5101727"));
+            bg.setCornerRadius(ResUtil.dp2px(18));
+            bg.setStroke(ResUtil.dp2px(1), android.graphics.Color.parseColor("#2AFFFFFF"));
+            dialog.getWindow().setBackgroundDrawable(bg);
+        }
+        android.widget.TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (titleTv != null) titleTv.setTextColor(android.graphics.Color.WHITE);
+        android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+        if (negBtn != null) negBtn.setTextColor(android.graphics.Color.parseColor("#B8C4DC"));
     }
 
     @Override

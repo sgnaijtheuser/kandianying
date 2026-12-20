@@ -80,6 +80,17 @@ public class AutoSourceManager {
         Prefers.put(PREF_PINNED_DEFAULT, "");
     }
 
+    public static String getLastSyncTimeFormatted() {
+        try {
+            long ts = Long.parseLong(Prefers.getString(PREF_LAST_SYNC, "0"));
+            if (ts <= 0L) return "尚未同步 · 点击立即更新";
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault());
+            return sdf.format(new java.util.Date(ts));
+        } catch (Exception e) {
+            return "尚未同步";
+        }
+    }
+
     public static void resetFailoverCounter() {
         failoverCount = 0;
         failedUrlsInSession.clear();

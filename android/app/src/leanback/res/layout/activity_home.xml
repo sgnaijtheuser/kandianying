@@ -285,14 +285,14 @@
                 android:orientation="horizontal" />
         </HorizontalScrollView>
 
-        <!-- Full-Screen High-Density Poster Wall (Zero bounce-back!) -->
+        <!-- Full-Screen High-Density Poster Wall (Standard RecyclerView: ZERO Leanback touch snap-back!) -->
         <com.fongmi.android.tv.ui.custom.ProgressLayout
             android:id="@+id/progressLayout"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <androidx.leanback.widget.VerticalGridView
+            <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recycler"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -301,9 +301,7 @@
                 android:paddingStart="24dp"
                 android:paddingTop="8dp"
                 android:paddingEnd="24dp"
-                android:paddingBottom="28dp"
-                app:focusOutEnd="true"
-                app:focusOutFront="true" />
+                android:paddingBottom="28dp" />
         </com.fongmi.android.tv.ui.custom.ProgressLayout>
     </LinearLayout>
 

@@ -62,6 +62,8 @@ public class DisplayTextCleaner {
     public static boolean isAdToast(String msg) {
         if (TextUtils.isEmpty(msg)) return true;
         return msg.contains("免费分享")
+                || msg.contains("接口免费")
+                || msg.contains("请勿受骗")
                 || msg.contains("切勿上当")
                 || msg.contains("谨防上当")
                 || msg.contains("请勿付费")
