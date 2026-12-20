@@ -128,6 +128,8 @@ public class AutoSourceManager {
                         for (int i = remoteVods.size() - 1; i >= 0; i--) {
                             String[] pair = remoteVods.get(i);
                             validUrlSet.add(pair[0]);
+                            // Clear temporary empty-site marks on every node update so recovered sites come back!
+                            DisplayTextCleaner.clearDeadSites(pair[0]);
                             Config.find(pair[0], pair[1], 0).save();
                         }
                         boolean currentDead = !currentVod.isEmpty() && !validUrlSet.contains(currentVod.getUrl());

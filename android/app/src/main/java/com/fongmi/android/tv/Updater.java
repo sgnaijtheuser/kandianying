@@ -176,25 +176,25 @@ public class Updater {
         if (d == null) return;
         if (d.getWindow() != null) {
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#F5101727"));
-            bg.setCornerRadius(ResUtil.dp2px(20));
-            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#2AFFFFFF"));
+            bg.setColor(Color.parseColor("#FF111113"));
+            bg.setCornerRadius(ResUtil.dp2px(16));
+            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#1FFFFFFF"));
             d.getWindow().setBackgroundDrawable(bg);
         }
         TextView titleView = d.findViewById(androidx.appcompat.R.id.alertTitle);
         if (titleView != null) {
-            titleView.setTextColor(Color.WHITE);
+            titleView.setTextColor(Color.parseColor("#FFF4F4F2"));
             titleView.setTextSize(19);
         }
         Button pos = d.getButton(DialogInterface.BUTTON_POSITIVE);
         if (pos != null) {
-            pos.setTextColor(Color.parseColor("#FF60A5FA"));
+            pos.setTextColor(Color.parseColor("#FFF4F4F2"));
             pos.setTypeface(pos.getTypeface(), android.graphics.Typeface.BOLD);
             pos.setTextSize(15);
         }
         Button neg = d.getButton(DialogInterface.BUTTON_NEGATIVE);
         if (neg != null) {
-            neg.setTextColor(Color.parseColor("#B8C4DC"));
+            neg.setTextColor(Color.parseColor("#FF8E8E93"));
             neg.setTextSize(15);
         }
     }

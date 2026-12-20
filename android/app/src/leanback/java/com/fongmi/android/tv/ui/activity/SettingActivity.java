@@ -282,17 +282,17 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     private void styleDarkDialog(androidx.appcompat.app.AlertDialog dialog) {
         if (dialog.getWindow() != null) {
             android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(android.graphics.Color.parseColor("#F5101727"));
-            bg.setCornerRadius(ResUtil.dp2px(18));
-            bg.setStroke(ResUtil.dp2px(1), android.graphics.Color.parseColor("#2AFFFFFF"));
+            bg.setColor(android.graphics.Color.parseColor("#FF111113"));
+            bg.setCornerRadius(ResUtil.dp2px(16));
+            bg.setStroke(ResUtil.dp2px(1), android.graphics.Color.parseColor("#1FFFFFFF"));
             dialog.getWindow().setBackgroundDrawable(bg);
         }
         android.widget.TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-        if (titleTv != null) titleTv.setTextColor(android.graphics.Color.WHITE);
+        if (titleTv != null) titleTv.setTextColor(android.graphics.Color.parseColor("#FFF4F4F2"));
         android.widget.Button posBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-        if (posBtn != null) posBtn.setTextColor(android.graphics.Color.parseColor("#FF60A5FA"));
+        if (posBtn != null) posBtn.setTextColor(android.graphics.Color.parseColor("#FFF4F4F2"));
         android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        if (negBtn != null) negBtn.setTextColor(android.graphics.Color.parseColor("#B8C4DC"));
+        if (negBtn != null) negBtn.setTextColor(android.graphics.Color.parseColor("#FF8E8E93"));
     }
 
     @Override

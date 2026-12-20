@@ -126,7 +126,7 @@ public class CollectActivity extends BaseActivity {
         String nodeUrl = VodConfig.getUrl();
         for (Site site : VodConfig.get().getSites()) {
             if (!site.isSearchable()) continue;
-            if (DisplayTextCleaner.isJunkSite(site) || DisplayTextCleaner.isMagnetSite(site)) continue;
+            if (DisplayTextCleaner.isJunkSite(site)) continue;
             if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, site.getKey())) continue;
             mSites.add(site);
         }

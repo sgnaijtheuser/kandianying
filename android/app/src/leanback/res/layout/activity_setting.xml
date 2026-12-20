@@ -175,6 +175,7 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/selector_item"
             android:focusable="true"
+            android:nextFocusDown="@id/cloudDrive"
             android:orientation="horizontal">
 
             <TextView
@@ -183,7 +184,7 @@
                 android:layout_marginEnd="16dp"
                 android:layout_weight="0.4"
                 android:text="上次源更新"
-                android:textColor="@color/white"
+                android:textColor="#FFF4F4F2"
                 android:textSize="18sp" />
 
             <TextView
@@ -194,9 +195,9 @@
                 android:ellipsize="end"
                 android:gravity="end"
                 android:singleLine="true"
-                android:textColor="#FF93C5FD"
+                android:textColor="#FFA1A1AA"
                 android:textSize="16sp"
-                tools:text="2026-12-20 14:10 · 点击同步" />
+                tools:text="2026-12-20 16:25 · 点击同步" />
         </LinearLayout>
 
         <!-- 网盘扫码登录 / Token 配置 -->
@@ -207,6 +208,8 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/selector_item"
             android:focusable="true"
+            android:nextFocusUp="@id/sourceSync"
+            android:nextFocusDown="@id/player"
             android:orientation="horizontal">
 
             <TextView
@@ -215,7 +218,7 @@
                 android:layout_marginEnd="16dp"
                 android:layout_weight="0.4"
                 android:text="网盘登录配置"
-                android:textColor="@color/white"
+                android:textColor="#FFF4F4F2"
                 android:textSize="18sp" />
 
             <TextView
@@ -227,7 +230,7 @@
                 android:gravity="end"
                 android:singleLine="true"
                 android:text="夸克 / 阿里 / UC / 115 · 点击配置"
-                android:textColor="#FFFCD34D"
+                android:textColor="#FFD4D4D8"
                 android:textSize="16sp" />
         </LinearLayout>
 

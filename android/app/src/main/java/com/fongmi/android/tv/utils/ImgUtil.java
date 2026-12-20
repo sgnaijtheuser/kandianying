@@ -51,23 +51,18 @@ public class ImgUtil {
         // 预先设置默认图片和缩放类型，避免加载失败时的闪屏
         view.setScaleType(scaleType);
         if (TextUtils.isEmpty(url)) {
-            if (!text.isEmpty()) view.setImageDrawable(getTextDrawable(text.substring(0, 1), rect));
-            else view.setImageResource(R.drawable.ic_img_error);
+            view.setImageResource(R.drawable.bg_poster_fallback);
         } else {
-            // 使用 error 占位图而不是 placeholder，避免加载过程中的闪烁
-            Glide.with(App.get()).asBitmap().load(getUrl(url)).error(R.drawable.ic_img_error).skipMemoryCache(false).dontAnimate().sizeMultiplier(Setting.getThumbnail()).signature(getSignature(url)).listener(getListener(view, scaleType)).into(view);
+            Glide.with(App.get()).asBitmap().load(getUrl(url)).error(R.drawable.bg_poster_fallback).skipMemoryCache(false).dontAnimate().sizeMultiplier(Setting.getThumbnail()).signature(getSignature(url)).listener(getListener(view, scaleType)).into(view);
         }
     }
 
     public static void loadVod(String text, String url, ImageView view) {
         view.setScaleType(ImageView.ScaleType.CENTER);
         if (!TextUtils.isEmpty(url)) {
-            // 使用 error 占位图而不是 placeholder，避免加载过程中的闪烁
-            Glide.with(App.get()).asBitmap().load(getUrl(url)).error(R.drawable.ic_img_error).listener(getListener(view)).into(view);
-        } else if (!text.isEmpty()) {
-            view.setImageDrawable(getTextDrawable(text.substring(0, 1), true));
+            Glide.with(App.get()).asBitmap().load(getUrl(url)).error(R.drawable.bg_poster_fallback).listener(getListener(view)).into(view);
         } else {
-            view.setImageResource(R.drawable.ic_img_error);
+            view.setImageResource(R.drawable.bg_poster_fallback);
         }
     }
 
