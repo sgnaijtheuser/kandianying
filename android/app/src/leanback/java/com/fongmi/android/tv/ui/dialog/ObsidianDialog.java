@@ -1,0 +1,200 @@
+package com.fongmi.android.tv.ui.dialog;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.res.ResourcesCompat;
+
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.utils.ResUtil;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+/**
+ * Unified Pure Obsidian TV Dialog with guaranteed LXGW WenKai typography and
+ * unmistakable Apple tvOS / Material 3 TV focus pills (Solid Warm White #F4F4F2 + Obsidian Black text)
+ * — immune to MaterialButton backgroundTint overrides!
+ */
+public final class ObsidianDialog {
+
+    private ObsidianDialog() {
+    }
+
+    public static Typeface wenkai(Context ctx) {
+        try {
+            return ResourcesCompat.getFont(ctx, R.font.kdy_wenkai);
+        } catch (Throwable ignored) {
+            return Typeface.DEFAULT;
+        }
+    }
+
+    public static AlertDialog show(
+            Context ctx,
+            String title,
+            String message,
+            View customBody,
+            String positiveText,
+            Runnable onPositive,
+            String negativeText,
+            Runnable onNegative,
+            boolean focusPositiveByDefault
+    ) {
+        Typeface tf = wenkai(ctx);
+
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int pad = ResUtil.dp2px(22);
+        root.setPadding(pad, ResUtil.dp2px(20), pad, ResUtil.dp2px(18));
+
+        if (!TextUtils.isEmpty(title)) {
+            TextView tvTitle = new TextView(ctx);
+            tvTitle.setText(title);
+            tvTitle.setTypeface(tf, Typeface.BOLD);
+            tvTitle.setTextColor(Color.parseColor("#FFF4F4F2"));
+            tvTitle.setTextSize(19);
+            root.addView(tvTitle);
+        }
+
+        if (!TextUtils.isEmpty(message)) {
+            TextView tvMsg = new TextView(ctx);
+            tvMsg.setText(message);
+            tvMsg.setTypeface(tf);
+            tvMsg.setTextColor(Color.parseColor("#FFB4B4BC"));
+            tvMsg.setTextSize(14);
+            tvMsg.setLineSpacing(ResUtil.dp2px(4), 1f);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            mlp.topMargin = ResUtil.dp2px(10);
+            root.addView(tvMsg, mlp);
+        }
+
+        if (customBody != null) {
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = ResUtil.dp2px(12);
+            root.addView(customBody, blp);
+        }
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
+                .setView(root)
+                .create();
+
+        if (!TextUtils.isEmpty(positiveText) || !TextUtils.isEmpty(negativeText)) {
+            LinearLayout btnBar = new LinearLayout(ctx);
+            btnBar.setOrientation(LinearLayout.HORIZONTAL);
+            btnBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            barLp.topMargin = ResUtil.dp2px(18);
+            root.addView(btnBar, barLp);
+
+            TextView negBtn = null;
+            TextView posBtn = null;
+
+            if (!TextUtils.isEmpty(negativeText)) {
+                negBtn = buildPillButton(ctx, tf, negativeText);
+                negBtn.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    if (onNegative != null) onNegative.run();
+                });
+                btnBar.addView(negBtn);
+            }
+
+            if (!TextUtils.isEmpty(positiveText)) {
+                posBtn = buildPillButton(ctx, tf, positiveText);
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(40));
+                if (negBtn != null) plp.setMarginStart(ResUtil.dp2px(10));
+                posBtn.setLayoutParams(plp);
+                posBtn.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    if (onPositive != null) onPositive.run();
+                });
+                btnBar.addView(posBtn);
+            }
+
+            final View focusTarget = focusPositiveByDefault
+                    ? (posBtn != null ? posBtn : negBtn)
+                    : (negBtn != null ? negBtn : posBtn);
+            if (focusTarget != null && customBody == null) {
+                focusTarget.post(focusTarget::requestFocus);
+            }
+        }
+
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#FF111113"));
+            bg.setCornerRadius(ResUtil.dp2px(16));
+            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#22FFFFFF"));
+            dialog.getWindow().setBackgroundDrawable(bg);
+        }
+        return dialog;
+    }
+
+    public static TextView buildPillButton(Context ctx, Typeface tf, String text) {
+        TextView btn = new TextView(ctx);
+        btn.setText(text);
+        btn.setTypeface(tf, Typeface.BOLD);
+        btn.setTextSize(14);
+        btn.setGravity(Gravity.CENTER);
+        btn.setFocusable(true);
+        btn.setClickable(true);
+        btn.setBackgroundResource(R.drawable.bg_secondary_btn);
+        btn.setTextColor(ctx.getColorStateList(R.color.color_pill_text));
+        int padH = ResUtil.dp2px(20);
+        btn.setPadding(padH, 0, padH, 0);
+        btn.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(40)));
+        return btn;
+    }
+
+    public static View buildOptionCard(Context ctx, String titleText, String descText, Runnable onClick) {
+        Typeface tf = wenkai(ctx);
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackgroundResource(R.drawable.bg_drawer_item);
+        int padH = ResUtil.dp2px(14);
+        int padV = ResUtil.dp2px(12);
+        card.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ResUtil.dp2px(8);
+        card.setLayoutParams(lp);
+
+        TextView tvTitle = new TextView(ctx);
+        tvTitle.setText(titleText);
+        tvTitle.setTypeface(tf, Typeface.BOLD);
+        tvTitle.setTextSize(15);
+        tvTitle.setDuplicateParentStateEnabled(true);
+        tvTitle.setTextColor(ctx.getColorStateList(R.color.color_pill_text));
+        card.addView(tvTitle);
+
+        if (!TextUtils.isEmpty(descText)) {
+            TextView tvDesc = new TextView(ctx);
+            tvDesc.setText(descText);
+            tvDesc.setTypeface(tf);
+            tvDesc.setTextSize(12);
+            tvDesc.setLineSpacing(ResUtil.dp2px(2), 1f);
+            tvDesc.setDuplicateParentStateEnabled(true);
+            tvDesc.setTextColor(ctx.getColorStateList(R.color.color_pill_subtext));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dlp.topMargin = ResUtil.dp2px(4);
+            card.addView(tvDesc, dlp);
+        }
+
+        card.setOnClickListener(v -> onClick.run());
+        return card;
+    }
+}

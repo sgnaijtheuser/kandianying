@@ -57,6 +57,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
 import com.fongmi.android.tv.ui.custom.CustomSelector;
 import com.fongmi.android.tv.ui.dialog.LastWatchToast;
+import com.fongmi.android.tv.ui.dialog.ObsidianDialog;
 import com.fongmi.android.tv.ui.presenter.FuncPresenter;
 import com.fongmi.android.tv.ui.presenter.HeaderPresenter;
 import com.fongmi.android.tv.ui.presenter.HistoryPresenter;
@@ -285,7 +286,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private boolean isOwnAppView(View child) {
         if (child == null) return true;
-        if (child == mBinding.getRoot()) return true;
+        // CRITICAL: Never touch our own root OR any ancestor containing our root (such as DecorView's LinearLayout)!
+        if (child == mBinding.getRoot() || isDescendantOf(mBinding.getRoot(), child)) return true;
         int id = child.getId();
         return id == android.R.id.content
                 || id == android.R.id.statusBarBackground
@@ -296,7 +298,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void inspectInjectedOverlay(View child) {
         if (isOwnAppView(child)) return;
         App.post(() -> {
-            if (isFinishing() || isDestroyed()) return;
+            if (isFinishing() || isDestroyed() || isOwnAppView(child)) return;
             String summary = extractOverlayDownloadText(child);
             if (summary != null) {
                 child.setTag(R.id.bgStatusPill, Boolean.TRUE);
@@ -309,7 +311,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void pollInjectedOverlay(View child) {
         App.post(() -> {
-            if (isFinishing() || isDestroyed() || child.getParent() == null) {
+            if (isFinishing() || isDestroyed() || child.getParent() == null || isOwnAppView(child)) {
                 hideBgStatus();
                 return;
             }
@@ -325,25 +327,24 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private String extractOverlayDownloadText(View root) {
-        if (root == null) return null;
+        if (root == null || isOwnAppView(root)) return null;
         StringBuilder sb = new StringBuilder();
-        boolean hasProgress = (root instanceof ProgressBar);
         if (root instanceof ViewGroup) {
-            hasProgress = collectTextsAndProgress((ViewGroup) root, sb) || hasProgress;
+            collectTextsAndProgress((ViewGroup) root, sb);
         } else if (root instanceof TextView) {
             CharSequence cs = ((TextView) root).getText();
             if (cs != null) sb.append(cs);
         }
         String text = sb.toString();
+        if (TextUtils.isEmpty(text)) return null;
         String lower = text.toLowerCase(java.util.Locale.US);
-        if (hasProgress
-                || lower.contains("go")
-                || text.contains("服务")
+        boolean isSpiderBanner = lower.contains("go")
+                || text.contains("服务响应")
                 || text.contains("正在下载")
                 || text.contains("多线程")
-                || text.contains("初始化")
-                || text.contains("响应")
-                || text.contains("解压")) {
+                || text.contains("正在启动")
+                || text.contains("正在解压");
+        if (isSpiderBanner) {
             Matcher m = PERCENT_PATTERN.matcher(text);
             if (m.find()) return "正在初始化组件 " + m.group(1) + "%";
             return "正在初始化组件...";
@@ -1860,10 +1861,13 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void showExitDialog() {
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("退出看电影")
-                .setMessage("确定要退出应用并关闭后台服务吗？")
-                .setPositiveButton("退出应用", (d, w) -> {
+        ObsidianDialog.show(
+                this,
+                "退出看电影",
+                "确定要退出应用并关闭后台服务吗？",
+                null,
+                "退出应用",
+                () -> {
                     try {
                         AppDatabase.backup();
                         Server.get().stop();
@@ -1872,34 +1876,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     }
                     finishAffinity();
                     android.os.Process.killProcess(android.os.Process.myPid());
-                })
-                .setNegativeButton("取消", null)
-                .create();
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#FF111113"));
-            bg.setCornerRadius(ResUtil.dp2px(16));
-            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#1FFFFFFF"));
-            dialog.getWindow().setBackgroundDrawable(bg);
-        }
-        TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-        if (titleTv != null) titleTv.setTextColor(Color.parseColor("#FFF4F4F2"));
-        TextView msgTv = dialog.findViewById(android.R.id.message);
-        if (msgTv != null) msgTv.setTextColor(Color.parseColor("#FFA1A1AA"));
-        android.widget.Button posBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-        android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        if (posBtn != null) {
-            posBtn.setBackgroundResource(R.drawable.bg_secondary_btn);
-            posBtn.setTextColor(getColorStateList(R.color.color_pill_text));
-            posBtn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(6), ResUtil.dp2px(18), ResUtil.dp2px(6));
-            posBtn.post(posBtn::requestFocus);
-        }
-        if (negBtn != null) {
-            negBtn.setBackgroundResource(R.drawable.bg_secondary_btn);
-            negBtn.setTextColor(getColorStateList(R.color.color_pill_text));
-            negBtn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(6), ResUtil.dp2px(18), ResUtil.dp2px(6));
-        }
+                },
+                "取消",
+                null,
+                true
+        );
     }
 
     @Override

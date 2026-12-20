@@ -36,6 +36,7 @@ import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.DohDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
+import com.fongmi.android.tv.ui.dialog.ObsidianDialog;
 import com.fongmi.android.tv.ui.dialog.ProxyDialog;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
@@ -199,11 +200,10 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     private void onCrashLog(View view) {
         String crashUrl = Server.get().getAddress() + "/crash";
         int count = CrashLogManager.getCrashCount();
+        android.graphics.Typeface tf = ObsidianDialog.wenkai(this);
 
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int pad = ResUtil.dp2px(20);
-        root.setPadding(pad, ResUtil.dp2px(12), pad, ResUtil.dp2px(8));
 
         android.widget.LinearLayout topRow = new android.widget.LinearLayout(this);
         topRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
@@ -211,10 +211,11 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
 
         android.widget.ImageView qr = new android.widget.ImageView(this);
         qr.setImageBitmap(QRCode.getBitmap(crashUrl, 160, 1));
-        topRow.addView(qr, new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(128), ResUtil.dp2px(128)));
+        topRow.addView(qr, new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(124), ResUtil.dp2px(124)));
 
         android.widget.TextView hint = new android.widget.TextView(this);
-        hint.setText("共记录 " + count + " 次闪退。\n\n手机或电脑在同一 Wi-Fi 下扫码或打开：\n" + crashUrl + "\n即可一键复制完整报错日志发给开发者定位。");
+        hint.setTypeface(tf);
+        hint.setText("共记录 " + count + " 次闪退。\n\n电脑或手机连同一 Wi-Fi 打开：\n" + crashUrl + "\n点「复制全部日志」发给开发者即可定位。");
         hint.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
         hint.setTextSize(13);
         hint.setLineSpacing(ResUtil.dp2px(3), 1f);
@@ -227,8 +228,8 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setFocusable(true);
         android.widget.LinearLayout.LayoutParams svlp = new android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(150));
-        svlp.topMargin = ResUtil.dp2px(14);
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(140));
+        svlp.topMargin = ResUtil.dp2px(12);
         sv.setLayoutParams(svlp);
         android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
         sbg.setColor(android.graphics.Color.parseColor("#FF09090B"));
@@ -243,18 +244,21 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         sv.addView(logTv);
         root.addView(sv);
 
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("崩溃诊断日志")
-                .setView(root)
-                .setPositiveButton("关闭", null)
-                .setNegativeButton("清空日志", (d, w) -> {
+        ObsidianDialog.show(
+                this,
+                "崩溃诊断日志",
+                null,
+                root,
+                "关闭",
+                null,
+                "清空日志",
+                () -> {
                     CrashLogManager.clear();
                     refreshCrashSummary();
                     Notify.show("已清空崩溃日志");
-                })
-                .create();
-        dialog.show();
-        styleDarkDialog(dialog);
+                },
+                true
+        );
     }
 
     private void onExitApp(View view) {
@@ -286,14 +290,13 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
 
         android.widget.LinearLayout container = new android.widget.LinearLayout(this);
         container.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int padH = ResUtil.dp2px(18);
-        container.setPadding(padH, ResUtil.dp2px(8), padH, ResUtil.dp2px(12));
 
         final androidx.appcompat.app.AlertDialog[] holder = new androidx.appcompat.app.AlertDialog[1];
 
-        View opt1 = buildDialogOptionCard(
-                "手机扫码统一绑定（推荐）",
-                "用手机扫二维码，在网页里填一次夸克 / 阿里 / UC / 115 / 百度 Cookie，切换任何片源都自动生效",
+        View opt1 = ObsidianDialog.buildOptionCard(
+                this,
+                "电脑网页 / 手机扫码统一绑定（推荐）",
+                "用电脑浏览器或手机扫码打开网页，填一次夸克 / 阿里 / UC / 115 / 百度 Cookie，切换任何片源都自动生效",
                 () -> {
                     if (holder[0] != null) holder[0].dismiss();
                     showCloudQrDialog();
@@ -301,9 +304,10 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         container.addView(opt1);
 
         if (finalScanSite != null) {
-            View opt2 = buildDialogOptionCard(
+            View opt2 = ObsidianDialog.buildOptionCard(
+                    this,
                     "打开当前片源自带扫码页（" + DisplayTextCleaner.cleanName(finalScanSite.getName()) + "）",
-                    "直接在电视上用微信/网盘 App 扫码登录，登录后也会自动共享给其他片源",
+                    "直接在电视上用网盘 App 扫码登录，登录后自动共享给其他片源",
                     () -> {
                         if (holder[0] != null) holder[0].dismiss();
                         VodConfig.get().setHome(finalScanSite);
@@ -314,61 +318,28 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
             container.addView(opt2);
         }
 
-        View opt3 = buildDialogOptionCard(
+        View opt3 = ObsidianDialog.buildOptionCard(
+                this,
                 "查看各网盘绑定状态",
-                "已绑定 " + CloudDriveManager.getBoundCount() + " / 6 个网盘（查看哪些网盘已经填好凭证）",
+                "已绑定 " + CloudDriveManager.getBoundCount() + " / 6 个网盘（查看哪些网盘已配置）",
                 () -> {
                     if (holder[0] != null) holder[0].dismiss();
                     showCloudStatusDialog();
                 });
         container.addView(opt3);
 
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("网盘登录配置")
-                .setView(container)
-                .setNegativeButton("返回", null)
-                .create();
-        holder[0] = dialog;
-        dialog.show();
-        styleDarkDialog(dialog);
+        holder[0] = ObsidianDialog.show(
+                this,
+                "网盘登录配置",
+                null,
+                container,
+                null,
+                null,
+                "返回",
+                null,
+                false
+        );
         opt1.post(opt1::requestFocus);
-    }
-
-    private View buildDialogOptionCard(String titleText, String descText, Runnable onClick) {
-        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
-        card.setOrientation(android.widget.LinearLayout.VERTICAL);
-        card.setFocusable(true);
-        card.setClickable(true);
-        card.setBackgroundResource(R.drawable.bg_drawer_item);
-        int padH = ResUtil.dp2px(14);
-        int padV = ResUtil.dp2px(12);
-        card.setPadding(padH, padV, padH, padV);
-        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = ResUtil.dp2px(8);
-        card.setLayoutParams(lp);
-
-        android.widget.TextView tvTitle = new android.widget.TextView(this);
-        tvTitle.setText(titleText);
-        tvTitle.setTextSize(15);
-        tvTitle.setTypeface(tvTitle.getTypeface(), android.graphics.Typeface.BOLD);
-        tvTitle.setDuplicateParentStateEnabled(true);
-        tvTitle.setTextColor(getColorStateList(R.color.color_pill_text));
-        card.addView(tvTitle);
-
-        android.widget.TextView tvDesc = new android.widget.TextView(this);
-        tvDesc.setText(descText);
-        tvDesc.setTextSize(12);
-        tvDesc.setLineSpacing(ResUtil.dp2px(2), 1f);
-        tvDesc.setDuplicateParentStateEnabled(true);
-        tvDesc.setTextColor(getColorStateList(R.color.color_pill_subtext));
-        android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        dlp.topMargin = ResUtil.dp2px(4);
-        card.addView(tvDesc, dlp);
-
-        card.setOnClickListener(v -> onClick.run());
-        return card;
     }
 
     private void showCloudStatusDialog() {
@@ -386,76 +357,60 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
             boolean bound = !TextUtils.isEmpty(all.get(pair[0]));
             sb.append(bound ? "● 已绑定   " : "○ 未绑定   ").append(pair[1]).append("\n");
         }
-        sb.append("\n提示：所有凭证仅存放在本机，不会上传到任何服务器。");
+        sb.append("\n所有凭证仅存放在本机，不会上传到任何服务器。");
 
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("网盘绑定状态")
-                .setMessage(sb.toString().trim())
-                .setPositiveButton("去扫码配置", (d, w) -> showCloudQrDialog())
-                .setNegativeButton("返回", null)
-                .create();
-        dialog.show();
-        styleDarkDialog(dialog);
+        ObsidianDialog.show(
+                this,
+                "网盘绑定状态",
+                sb.toString().trim(),
+                null,
+                "去网页 / 扫码绑定",
+                this::showCloudQrDialog,
+                "返回",
+                null,
+                true
+        );
     }
 
     private void showCloudQrDialog() {
         String cloudUrl = Server.get().getAddress() + "/cloud";
+        android.graphics.Typeface tf = ObsidianDialog.wenkai(this);
         android.widget.LinearLayout box = new android.widget.LinearLayout(this);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-        int pad = ResUtil.dp2px(22);
-        box.setPadding(pad, ResUtil.dp2px(12), pad, ResUtil.dp2px(8));
 
         android.widget.ImageView qr = new android.widget.ImageView(this);
         qr.setImageBitmap(QRCode.getBitmap(cloudUrl, 240, 1));
-        android.widget.LinearLayout.LayoutParams qlp = new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(200), ResUtil.dp2px(200));
+        android.widget.LinearLayout.LayoutParams qlp = new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(196), ResUtil.dp2px(196));
         qr.setLayoutParams(qlp);
         box.addView(qr);
 
         android.widget.TextView urlTv = new android.widget.TextView(this);
-        urlTv.setText("手机与电视连接同一个 Wi-Fi，扫码或浏览器打开：\n" + cloudUrl + "\n（填完点保存，无需重启即可生效）");
+        urlTv.setTypeface(tf);
+        urlTv.setText("电脑或手机连接同一个 Wi-Fi，扫码或浏览器打开：\n" + cloudUrl + "\n（填完点保存，无需重启立即生效）");
         urlTv.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
         urlTv.setTextSize(13);
+        urlTv.setLineSpacing(ResUtil.dp2px(3), 1f);
         urlTv.setGravity(android.view.Gravity.CENTER);
         urlTv.setPadding(0, ResUtil.dp2px(12), 0, 0);
         box.addView(urlTv);
 
-        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("手机扫码统一绑定网盘")
-                .setView(box)
-                .setPositiveButton("本机浏览器打开", (d, w) -> {
+        ObsidianDialog.show(
+                this,
+                "电脑 / 手机统一绑定网盘",
+                null,
+                box,
+                "完成",
+                this::refreshCloudDriveSummary,
+                "本机浏览器打开",
+                () -> {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(cloudUrl)));
                     } catch (Throwable ignored) {
                     }
-                })
-                .setNegativeButton("完成", (d, w) -> refreshCloudDriveSummary())
-                .create();
-        dialog.show();
-        styleDarkDialog(dialog);
-    }
-
-    private void styleDarkDialog(androidx.appcompat.app.AlertDialog dialog) {
-        if (dialog.getWindow() != null) {
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor(android.graphics.Color.parseColor("#FF111113"));
-            bg.setCornerRadius(ResUtil.dp2px(16));
-            bg.setStroke(ResUtil.dp2px(1), android.graphics.Color.parseColor("#1FFFFFFF"));
-            dialog.getWindow().setBackgroundDrawable(bg);
-        }
-        android.widget.TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-        if (titleTv != null) titleTv.setTextColor(android.graphics.Color.parseColor("#FFF4F4F2"));
-        android.widget.TextView msgTv = dialog.findViewById(android.R.id.message);
-        if (msgTv != null) msgTv.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
-        int[] btnIds = {android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_NEUTRAL};
-        for (int id : btnIds) {
-            android.widget.Button btn = dialog.getButton(id);
-            if (btn != null) {
-                btn.setBackgroundResource(R.drawable.bg_secondary_btn);
-                btn.setTextColor(getColorStateList(R.color.color_pill_text));
-                btn.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
-            }
-        }
+                },
+                true
+        );
     }
 
     @Override

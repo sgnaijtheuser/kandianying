@@ -171,31 +171,55 @@ public class Updater {
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v -> dismiss());
     }
 
-    /** Apply sleek dark-glass cinema styling so the update dialog never flashes a bright white frame. */
+    /** Apply sleek dark-glass cinema styling with WenKai typography and clear focus highlight. */
     private void styleDarkCinemaDialog(AlertDialog d) {
         if (d == null) return;
+        android.graphics.Typeface tf = null;
+        try {
+            tf = androidx.core.content.res.ResourcesCompat.getFont(d.getContext(), R.font.kdy_wenkai);
+        } catch (Throwable ignored) {
+        }
         if (d.getWindow() != null) {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(Color.parseColor("#FF111113"));
             bg.setCornerRadius(ResUtil.dp2px(16));
-            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#1FFFFFFF"));
+            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#22FFFFFF"));
             d.getWindow().setBackgroundDrawable(bg);
         }
         TextView titleView = d.findViewById(androidx.appcompat.R.id.alertTitle);
         if (titleView != null) {
             titleView.setTextColor(Color.parseColor("#FFF4F4F2"));
             titleView.setTextSize(19);
+            if (tf != null) titleView.setTypeface(tf, android.graphics.Typeface.BOLD);
         }
-        Button pos = d.getButton(DialogInterface.BUTTON_POSITIVE);
-        if (pos != null) {
-            pos.setTextColor(Color.parseColor("#FFF4F4F2"));
-            pos.setTypeface(pos.getTypeface(), android.graphics.Typeface.BOLD);
-            pos.setTextSize(15);
+        if (binding != null && binding.desc != null) {
+            if (tf != null) binding.desc.setTypeface(tf);
+            binding.desc.setTextColor(Color.parseColor("#FFD4D4D8"));
         }
-        Button neg = d.getButton(DialogInterface.BUTTON_NEGATIVE);
-        if (neg != null) {
-            neg.setTextColor(Color.parseColor("#FF8E8E93"));
-            neg.setTextSize(15);
+        int[] btnIds = {DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE};
+        for (int id : btnIds) {
+            Button btn = d.getButton(id);
+            if (btn != null) {
+                btn.setBackgroundTintList(null);
+                android.graphics.drawable.StateListDrawable sld = new android.graphics.drawable.StateListDrawable();
+                GradientDrawable focused = new GradientDrawable();
+                focused.setColor(Color.parseColor("#FFF4F4F2"));
+                focused.setCornerRadius(ResUtil.dp2px(10));
+                GradientDrawable normal = new GradientDrawable();
+                normal.setColor(Color.parseColor("#FF1E1E24"));
+                normal.setCornerRadius(ResUtil.dp2px(10));
+                sld.addState(new int[]{android.R.attr.state_focused}, focused);
+                sld.addState(new int[]{}, normal);
+                btn.setBackground(sld);
+                android.content.res.ColorStateList csl = new android.content.res.ColorStateList(
+                        new int[][]{new int[]{android.R.attr.state_focused}, new int[]{}},
+                        new int[]{Color.parseColor("#FF09090B"), Color.parseColor("#FFF4F4F2")}
+                );
+                btn.setTextColor(csl);
+                if (tf != null) btn.setTypeface(tf, android.graphics.Typeface.BOLD);
+                btn.setTextSize(14);
+                btn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(8), ResUtil.dp2px(18), ResUtil.dp2px(8));
+            }
         }
     }
 
