@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -48,19 +49,20 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:layout_weight="0.3"
                     android:text="@string/setting_vod"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/vodUrl"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -68,7 +70,7 @@
                     android:ellipsize="middle"
                     android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
@@ -76,24 +78,24 @@
             </LinearLayout>
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/vodHome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_setting_home" />
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/vodHistory"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_setting_history" />
@@ -115,19 +117,20 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:layout_weight="0.3"
                     android:text="@string/setting_live"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/liveUrl"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -135,7 +138,7 @@
                     android:ellipsize="middle"
                     android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
@@ -143,24 +146,24 @@
             </LinearLayout>
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/liveHome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_setting_home" />
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/liveHistory"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_setting_history" />
@@ -179,15 +182,17 @@
             android:orientation="horizontal">
 
             <TextView
+                android:duplicateParentState="true"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:layout_weight="0.4"
                 android:text="上次源更新"
-                android:textColor="#FFF4F4F2"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp" />
 
             <TextView
+                android:duplicateParentState="true"
                 android:id="@+id/sourceSyncText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -195,7 +200,7 @@
                 android:ellipsize="end"
                 android:gravity="end"
                 android:singleLine="true"
-                android:textColor="#FFA1A1AA"
+                android:textColor="@color/color_pill_subtext"
                 android:textSize="16sp"
                 tools:text="2026-12-20 16:25 · 点击同步" />
         </LinearLayout>
@@ -213,15 +218,17 @@
             android:orientation="horizontal">
 
             <TextView
+                android:duplicateParentState="true"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:layout_weight="0.4"
                 android:text="网盘登录配置"
-                android:textColor="#FFF4F4F2"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp" />
 
             <TextView
+                android:duplicateParentState="true"
                 android:id="@+id/cloudDriveText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -230,7 +237,7 @@
                 android:gravity="end"
                 android:singleLine="true"
                 android:text="夸克 / 阿里 / UC / 115 · 点击配置"
-                android:textColor="#FFD4D4D8"
+                android:textColor="@color/color_pill_text"
                 android:textSize="16sp" />
         </LinearLayout>
 
@@ -251,20 +258,21 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/player"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:layout_weight="0.3"
                     android:text="@string/setting_wall"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/wallUrl"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -272,7 +280,7 @@
                     android:ellipsize="middle"
                     android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
@@ -280,25 +288,25 @@
             </LinearLayout>
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/wallDefault"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/player"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_setting_home" />
 
             <ImageView
+                app:tint="@color/color_icon_tint"
                 android:id="@+id/wallRefresh"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/player"
                 android:padding="8dp"
                 android:scaleType="fitCenter"
@@ -313,14 +321,14 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/selector_item"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:orientation="horizontal">
 
             <TextView
+                android:duplicateParentState="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/setting_player"
-                android:textColor="@color/white"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp" />
 
         </LinearLayout>
@@ -332,25 +340,26 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/selector_item"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:nextFocusDown="@id/quality"
             android:orientation="horizontal"
             android:visibility="gone">
 
             <TextView
+                android:duplicateParentState="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:text="@string/setting_incognito"
-                android:textColor="@color/white"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp" />
 
             <TextView
+                android:duplicateParentState="true"
                 android:id="@+id/incognitoText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="@color/white"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp"
                 tools:text="Off" />
 
@@ -363,24 +372,25 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/selector_item"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:nextFocusDown="@id/quality"
             android:orientation="horizontal">
 
             <TextView
+                android:duplicateParentState="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="16dp"
                 android:text="@string/setting_live_tab_visible"
-                android:textColor="@color/white"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp" />
 
             <TextView
+                android:duplicateParentState="true"
                 android:id="@+id/liveTabVisibleText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="@color/white"
+                android:textColor="@color/color_pill_text"
                 android:textSize="18sp"
                 tools:text="On" />
 
@@ -400,23 +410,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_quality"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/qualityText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="High" />
 
@@ -429,23 +440,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_size"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/sizeText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="Medium" />
 
@@ -466,23 +478,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_doh"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/dohText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="Google" />
 
@@ -495,23 +508,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_proxy"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/proxyText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="http" />
 
@@ -532,14 +546,14 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/setting_backup"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
             </LinearLayout>
@@ -551,14 +565,14 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/setting_restore"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
             </LinearLayout>
@@ -578,23 +592,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_cache"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/cacheText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="1.0 MB" />
 
@@ -607,23 +622,24 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_version"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/versionText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp"
                     tools:text="1.2.1" />
 
@@ -643,24 +659,94 @@
                 android:layout_weight="1"
                 android:background="@drawable/selector_item"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:orientation="horizontal">
 
                 <TextView
+                android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
                     android:text="@string/setting_update_source"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
+                android:duplicateParentState="true"
                     android:id="@+id/updateSourceText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/white"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
+
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 崩溃诊断日志 + 退出应用 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/crashLog"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:layout_weight="1"
+                android:background="@drawable/selector_item"
+                android:focusable="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:duplicateParentState="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="16dp"
+                    android:text="崩溃诊断日志"
+                    android:textColor="@color/color_pill_text"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/crashLogText"
+                    android:duplicateParentState="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:singleLine="true"
+                    android:text="暂无闪退"
+                    android:textColor="@color/color_pill_subtext"
+                    android:textSize="16sp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/exitApp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/selector_item"
+                android:focusable="true"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:duplicateParentState="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="退出应用"
+                    android:textColor="@color/color_pill_text"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:duplicateParentState="true"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:singleLine="true"
+                    android:text="彻底关闭后台"
+                    android:textColor="@color/color_pill_subtext"
+                    android:textSize="16sp" />
 
             </LinearLayout>
         </LinearLayout>

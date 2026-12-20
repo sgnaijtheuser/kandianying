@@ -210,9 +210,10 @@
             android:nextFocusDown="@id/flag"
             android:singleLine="true"
             android:text="@string/detail_desc"
-            android:textColor="@color/white"
+            android:textColor="@color/color_pill_text"
             android:textSize="16sp"
-            app:drawableStartCompat="@drawable/ic_detail_desc" />
+            app:drawableStartCompat="@drawable/ic_detail_desc"
+            app:drawableTint="@color/color_icon_tint" />
 
         <TextView
             android:id="@+id/keep"
@@ -227,9 +228,10 @@
             android:nextFocusDown="@id/flag"
             android:singleLine="true"
             android:text="@string/keep"
-            android:textColor="@color/white"
+            android:textColor="@color/color_pill_text"
             android:textSize="16sp"
-            app:drawableStartCompat="@drawable/ic_detail_keep_off" />
+            app:drawableStartCompat="@drawable/ic_detail_keep_off"
+            app:drawableTint="@color/color_icon_tint" />
 
         <TextView
             android:id="@+id/change1"
@@ -244,9 +246,10 @@
             android:nextFocusDown="@id/flag"
             android:singleLine="true"
             android:text="@string/play_change"
-            android:textColor="@color/white"
+            android:textColor="@color/color_pill_text"
             android:textSize="16sp"
-            app:drawableStartCompat="@drawable/ic_detail_change" />
+            app:drawableStartCompat="@drawable/ic_detail_change"
+            app:drawableTint="@color/color_icon_tint" />
 
     </LinearLayout>
 

@@ -81,35 +81,6 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- Tiny Unobtrusive Background Status Badge -->
-                <LinearLayout
-                    android:id="@+id/bgStatusPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="26dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_status_pill"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="9dp"
-                    android:paddingEnd="10dp"
-                    android:visibility="gone">
-
-                    <ImageView
-                        android:id="@+id/bgStatusSpinner"
-                        android:layout_width="13dp"
-                        android:layout_height="13dp"
-                        android:src="@drawable/ic_kdy_spinner" />
-
-                    <TextView
-                        android:id="@+id/bgStatusText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="50%"
-                        android:textColor="#FFD4D4D8"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
                 <LinearLayout
                     android:id="@+id/btnNavSearch"
                     android:layout_width="wrap_content"
@@ -383,7 +354,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="数据源节点"
-                    android:textColor="#FF8E8E93"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -398,7 +369,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="站源列表"
-                    android:textColor="#FFF4F4F2"
+                    android:textColor="@color/color_pill_text"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -432,15 +403,17 @@
                     <ImageView
                         android:layout_width="15dp"
                         android:layout_height="15dp"
+                        android:duplicateParentState="true"
                         android:src="@drawable/ic_kdy_sync"
-                        app:tint="#FFD4D4D8" />
+                        app:tint="@color/color_icon_tint" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
+                        android:duplicateParentState="true"
                         android:text="云端同步"
-                        android:textColor="#FFF4F4F2"
+                        android:textColor="@color/color_pill_text"
                         android:textSize="13sp" />
                 </LinearLayout>
 
@@ -459,16 +432,18 @@
                     <ImageView
                         android:layout_width="15dp"
                         android:layout_height="15dp"
+                        android:duplicateParentState="true"
                         android:src="@drawable/ic_kdy_sparkle"
-                        app:tint="#FFD4D4D8" />
+                        app:tint="@color/color_icon_tint" />
 
                     <TextView
                         android:id="@+id/tvAutoBestLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
+                        android:duplicateParentState="true"
                         android:text="自动优选"
-                        android:textColor="#FFF4F4F2"
+                        android:textColor="@color/color_pill_text"
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -690,15 +665,17 @@
                     <ImageView
                         android:layout_width="16dp"
                         android:layout_height="16dp"
+                        android:duplicateParentState="true"
                         android:src="@drawable/ic_kdy_play"
-                        app:tint="#FF09090B" />
+                        app:tint="@color/color_icon_tint" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
+                        android:duplicateParentState="true"
                         android:text="立即播放"
-                        android:textColor="#FF09090B"
+                        android:textColor="@color/color_pill_text"
                         android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -717,8 +694,9 @@
                         android:layout_width="18dp"
                         android:layout_height="18dp"
                         android:layout_gravity="center"
+                        android:duplicateParentState="true"
                         android:src="@drawable/ic_kdy_bookmark"
-                        app:tint="#FFD4D4D8" />
+                        app:tint="@color/color_icon_tint" />
                 </FrameLayout>
             </LinearLayout>
         </LinearLayout>
@@ -807,5 +785,38 @@
                 android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
+
+    <!-- ==================== LAYER 5: QUIET BOTTOM-RIGHT INITIALIZATION CAPTION ==================== -->
+    <LinearLayout
+        android:id="@+id/bgStatusPill"
+        android:layout_width="wrap_content"
+        android:layout_height="24dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_status_pill"
+        android:clickable="false"
+        android:focusable="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="9dp"
+        android:paddingEnd="10dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/bgStatusSpinner"
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:src="@drawable/ic_kdy_spinner" />
+
+        <TextView
+            android:id="@+id/bgStatusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="正在初始化..."
+            android:textColor="#FFA1A1AA"
+            android:textSize="11sp" />
+    </LinearLayout>
 
 </FrameLayout>

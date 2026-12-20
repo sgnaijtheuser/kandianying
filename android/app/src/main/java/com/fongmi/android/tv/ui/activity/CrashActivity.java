@@ -14,6 +14,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityCrashBinding;
 import com.fongmi.android.tv.databinding.DialogCrashDetailsBinding;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.utils.CrashLogManager;
 import com.github.catvod.utils.Prefers;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -48,6 +49,11 @@ public class CrashActivity extends BaseActivity {
     }
 
     private void setCrash() {
+        try {
+            String details = CustomActivityOnCrash.getAllErrorDetailsFromIntent(this, getIntent());
+            CrashLogManager.recordRaw(this, "CAOC", details);
+        } catch (Throwable ignored) {
+        }
         String log = CustomActivityOnCrash.getActivityLogFromIntent(getIntent());
         if (TextUtils.isEmpty(log)) return;
         String[] lines = log.split("\n");

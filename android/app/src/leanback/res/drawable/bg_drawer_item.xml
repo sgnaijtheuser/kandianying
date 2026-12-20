@@ -2,14 +2,13 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF25252A" />
-            <stroke android:width="1.5dp" android:color="#E6F4F4F2" />
+            <solid android:color="#FFF4F4F2" />
             <corners android:radius="10dp" />
         </shape>
     </item>
     <item android:state_selected="true">
         <shape android:shape="rectangle">
-            <solid android:color="#FF1C1C20" />
+            <solid android:color="#FF222228" />
             <corners android:radius="10dp" />
         </shape>
     </item>

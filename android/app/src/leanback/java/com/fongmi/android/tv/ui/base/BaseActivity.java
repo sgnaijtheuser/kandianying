@@ -97,40 +97,11 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     private void refreshWall() {
+        // Pure Obsidian Black (#09090B) everywhere: avoids 4K wallpaper OOM & post-destroy window crash
         try {
-            if (!customWall()) return;
-            int wallIndex = Setting.getWall();
-            int screenWidth = ResUtil.getScreenWidth();
-            int screenHeight = ResUtil.getScreenHeight();
-            // 使用 Glide 动态裁剪到屏幕尺寸
-            Glide.with(App.get())
-                    .asBitmap()
-                    .load(wallIndex == 0 ? FileUtil.getWall(0) : ResUtil.getDrawable("wallpaper_" + wallIndex))
-                    .override(screenWidth, screenHeight)
-                    .transform(new com.bumptech.glide.load.resource.bitmap.CenterCrop())
-                    .skipMemoryCache(true)
-                    .diskCacheStrategy(DiskCacheStrategy.NONE)
-                    .into(new com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
-                        @Override
-                        public void onResourceReady(@NonNull android.graphics.Bitmap resource, @Nullable com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
-                            // 使用 BitmapDrawable 并设置重力为填充
-                            android.graphics.drawable.BitmapDrawable drawable = new android.graphics.drawable.BitmapDrawable(getResources(), resource);
-                            drawable.setGravity(android.view.Gravity.FILL);
-                            getWindow().setBackgroundDrawable(drawable);
-                        }
-
-                        @Override
-                        public void onLoadCleared(@Nullable Drawable placeholder) {
-                        }
-
-                        @Override
-                        public void onLoadFailed(@Nullable Drawable errorDrawable) {
-                            super.onLoadFailed(errorDrawable);
-                            getWindow().setBackgroundDrawableResource(R.drawable.wallpaper_6);
-                        }
-                    });
-        } catch (Exception e) {
-            getWindow().setBackgroundDrawableResource(R.drawable.wallpaper_6);
+            if (isFinishing() || isDestroyed() || getWindow() == null) return;
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF09090B));
+        } catch (Throwable ignored) {
         }
     }
 

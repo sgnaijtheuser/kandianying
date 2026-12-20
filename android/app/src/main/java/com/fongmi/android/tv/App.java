@@ -18,6 +18,7 @@ import com.fongmi.android.tv.ui.activity.CrashActivity;
 import com.fongmi.android.tv.utils.CacheCleaner;
 import com.fongmi.android.tv.utils.UpdateInstaller;
 import com.fongmi.android.tv.utils.AutoSyncManager;
+import com.fongmi.android.tv.utils.CrashLogManager;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.WebDAVSyncManager;
 import com.fongmi.hook.Hook;
@@ -154,7 +155,8 @@ public static Activity activity() {
         OkHttp.get().setProxy(Setting.getProxy());
         OkHttp.get().setDoh(Doh.objectFrom(Setting.getDoh()));
         EventBus.builder().addIndex(new com.fongmi.android.tv.event.EventIndex()).installDefaultEventBus();
-        CaocConfig.Builder.create().backgroundMode(CaocConfig.BACKGROUND_MODE_SILENT).errorActivity(CrashActivity.class).apply();
+        CaocConfig.Builder.create().backgroundMode(CaocConfig.BACKGROUND_MODE_SHOW_CUSTOM).errorActivity(CrashActivity.class).apply();
+        CrashLogManager.install(this);
         Notify.createChannel();
 
         initCacheCleaner();

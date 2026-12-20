@@ -75,6 +75,7 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -90,6 +91,7 @@ import java.util.regex.Pattern;
 public class HomeActivity extends BaseActivity implements VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
     private static final Pattern PERCENT_PATTERN = Pattern.compile("(\\d{1,3})%");
+    private static final String TYPE_HISTORY = "__HISTORY__";
 
     private ActivityHomeBinding mBinding;
     private ArrayObjectAdapter mHistoryAdapter;
@@ -99,9 +101,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private boolean loading;
     private Result mResult;
     private List<Class> mHomeTypes = new ArrayList<>();
+    private List<History> mCachedHistory = new ArrayList<>();
     private String mSelectedTypeId = "";
+    private boolean mHasHomeRecommend = true;
+    private boolean mRenderedHistoryTab = false;
     private int mEmptySiteRetries = 0;
     private Clock mClock;
+    private Runnable mPendingTabSwitch;
+    private int mOverlaySweepCount = 0;
 
     // Drawer states & remote focus restoration
     private boolean mLeftDrawerOpen = false;
@@ -219,14 +226,25 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     /**
-     * Intercept intrusive full-width progress banners injected into DecorView by third-party spider jars
-     * (e.g. "正在下载 GO 多线程 50%"), hide the giant bar, and mirror its percentage in our tiny corner pill.
+     * Intercept intrusive full-width progress banners injected into DecorView OR android.R.id.content
+     * by third-party spider jars (e.g. "等待 Go 服务响应 96%" / "正在下载 GO 多线程 50%"),
+     * hide the ugly top bar completely, and mirror a quiet small caption at bottom-right.
      */
     private void installSpiderOverlayInterceptor() {
         View decor = getWindow() != null ? getWindow().getDecorView() : null;
         if (!(decor instanceof ViewGroup)) return;
         ViewGroup decorGroup = (ViewGroup) decor;
-        decorGroup.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+        attachOverlayWatcher(decorGroup);
+        View content = decor.findViewById(android.R.id.content);
+        if (content instanceof ViewGroup) {
+            attachOverlayWatcher((ViewGroup) content);
+        }
+        mOverlaySweepCount = 0;
+        scheduleOverlaySweep();
+    }
+
+    private void attachOverlayWatcher(ViewGroup container) {
+        container.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
             @Override
             public void onChildViewAdded(View parent, View child) {
                 inspectInjectedOverlay(child);
@@ -241,11 +259,44 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         });
     }
 
-    private void inspectInjectedOverlay(View child) {
-        if (child == null || child.getId() == android.R.id.content || child.getId() == android.R.id.statusBarBackground || child.getId() == android.R.id.navigationBarBackground) {
-            return;
-        }
+    private void scheduleOverlaySweep() {
+        if (mOverlaySweepCount >= 40) return;
+        mOverlaySweepCount++;
         App.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            sweepGroupForInjectedOverlays(getWindow() != null ? getWindow().getDecorView() : null);
+            View content = getWindow() != null ? getWindow().getDecorView().findViewById(android.R.id.content) : null;
+            sweepGroupForInjectedOverlays(content);
+            scheduleOverlaySweep();
+        }, 700);
+    }
+
+    private void sweepGroupForInjectedOverlays(View root) {
+        if (!(root instanceof ViewGroup)) return;
+        ViewGroup vg = (ViewGroup) root;
+        for (int i = 0; i < vg.getChildCount(); i++) {
+            View child = vg.getChildAt(i);
+            if (isOwnAppView(child)) continue;
+            if (!Boolean.TRUE.equals(child.getTag(R.id.bgStatusPill))) {
+                inspectInjectedOverlay(child);
+            }
+        }
+    }
+
+    private boolean isOwnAppView(View child) {
+        if (child == null) return true;
+        if (child == mBinding.getRoot()) return true;
+        int id = child.getId();
+        return id == android.R.id.content
+                || id == android.R.id.statusBarBackground
+                || id == android.R.id.navigationBarBackground
+                || id == R.id.homeRoot;
+    }
+
+    private void inspectInjectedOverlay(View child) {
+        if (isOwnAppView(child)) return;
+        App.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
             String summary = extractOverlayDownloadText(child);
             if (summary != null) {
                 child.setTag(R.id.bgStatusPill, Boolean.TRUE);
@@ -253,7 +304,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 showBgStatus(summary);
                 pollInjectedOverlay(child);
             }
-        }, 120);
+        }, 80);
     }
 
     private void pollInjectedOverlay(View child) {
@@ -270,18 +321,32 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             } else {
                 hideBgStatus();
             }
-        }, 400);
+        }, 350);
     }
 
     private String extractOverlayDownloadText(View root) {
-        if (!(root instanceof ViewGroup)) return null;
+        if (root == null) return null;
         StringBuilder sb = new StringBuilder();
-        boolean hasProgress = collectTextsAndProgress((ViewGroup) root, sb);
+        boolean hasProgress = (root instanceof ProgressBar);
+        if (root instanceof ViewGroup) {
+            hasProgress = collectTextsAndProgress((ViewGroup) root, sb) || hasProgress;
+        } else if (root instanceof TextView) {
+            CharSequence cs = ((TextView) root).getText();
+            if (cs != null) sb.append(cs);
+        }
         String text = sb.toString();
-        if (hasProgress || text.contains("正在下载") || text.contains("多线程") || text.contains("GO")) {
+        String lower = text.toLowerCase(java.util.Locale.US);
+        if (hasProgress
+                || lower.contains("go")
+                || text.contains("服务")
+                || text.contains("正在下载")
+                || text.contains("多线程")
+                || text.contains("初始化")
+                || text.contains("响应")
+                || text.contains("解压")) {
             Matcher m = PERCENT_PATTERN.matcher(text);
-            if (m.find()) return "加速 " + m.group(1) + "%";
-            return "组件更新中";
+            if (m.find()) return "正在初始化组件 " + m.group(1) + "%";
+            return "正在初始化组件...";
         }
         return null;
     }
@@ -376,9 +441,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void renderLeftDrawerContent() {
         mBinding.tabDrawerSites.setSelected(mLeftTabSites);
-        mBinding.tabDrawerSites.setTextColor(mLeftTabSites ? Color.parseColor("#FFF4F4F2") : Color.parseColor("#FF8E8E93"));
         mBinding.tabDrawerNodes.setSelected(!mLeftTabSites);
-        mBinding.tabDrawerNodes.setTextColor(!mLeftTabSites ? Color.parseColor("#FFF4F4F2") : Color.parseColor("#FF8E8E93"));
         mBinding.nodeActionsBar.setVisibility(mLeftTabSites ? View.GONE : View.VISIBLE);
 
         String curNodeName = DisplayTextCleaner.cleanName(
@@ -434,7 +497,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
             TextView tv = new TextView(this);
             tv.setText(DisplayTextCleaner.cleanName(site.getName()));
-            tv.setTextColor(selected ? Color.parseColor("#FFF4F4F2") : Color.parseColor("#FFD4D4D8"));
+            tv.setDuplicateParentStateEnabled(true);
+            tv.setTextColor(getColorStateList(R.color.color_pill_text));
+            if (selected) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
             tv.setTextSize(14);
             tv.setSingleLine(true);
             tv.setEllipsize(TextUtils.TruncateAt.END);
@@ -446,7 +511,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 TextView p2pBadge = new TextView(this);
                 p2pBadge.setText("P2P / 磁力");
                 p2pBadge.setTextSize(10);
-                p2pBadge.setTextColor(Color.parseColor("#FFFCD34D"));
+                p2pBadge.setTextColor(Color.parseColor("#FFF59E0B"));
                 GradientDrawable pbg = new GradientDrawable();
                 pbg.setCornerRadius(ResUtil.dp2px(4));
                 pbg.setColor(Color.parseColor("#24F59E0B"));
@@ -460,7 +525,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             } else if (selected) {
                 ImageView check = new ImageView(this);
                 check.setImageResource(R.drawable.ic_kdy_check);
-                check.setColorFilter(Color.parseColor("#FFF4F4F2"));
+                check.setDuplicateParentStateEnabled(true);
+                androidx.core.widget.ImageViewCompat.setImageTintList(check, getColorStateList(R.color.color_icon_tint));
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ResUtil.dp2px(16), ResUtil.dp2px(16));
                 clp.setMarginStart(ResUtil.dp2px(6));
                 check.setLayoutParams(clp);
@@ -517,6 +583,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         // Left info column
         LinearLayout infoCol = new LinearLayout(this);
         infoCol.setOrientation(LinearLayout.VERTICAL);
+        infoCol.setDuplicateParentStateEnabled(true);
         infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         String rawName = cfg.getDesc();
@@ -533,7 +600,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
         TextView tvName = new TextView(this);
         tvName.setText(displayTitle);
-        tvName.setTextColor(Color.WHITE);
+        tvName.setDuplicateParentStateEnabled(true);
+        tvName.setTextColor(getColorStateList(R.color.color_pill_text));
+        if (isCurrent) tvName.setTypeface(tvName.getTypeface(), android.graphics.Typeface.BOLD);
         tvName.setTextSize(14);
         tvName.setSingleLine(true);
         tvName.setEllipsize(TextUtils.TruncateAt.END);
@@ -543,6 +612,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         LinearLayout metaRow = new LinearLayout(this);
         metaRow.setOrientation(LinearLayout.HORIZONTAL);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
+        metaRow.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mlp.topMargin = ResUtil.dp2px(4);
@@ -551,7 +621,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         TextView badge = new TextView(this);
         badge.setText(isCnOnly ? "仅国内" : "海外直连");
         badge.setTextSize(10);
-        badge.setTextColor(Color.parseColor(isCnOnly ? "#FFFCD34D" : "#FF93C5FD"));
+        badge.setTextColor(Color.parseColor(isCnOnly ? "#FFD97706" : "#FF3B82F6"));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(ResUtil.dp2px(4));
         bg.setColor(Color.parseColor(isCnOnly ? "#26F59E0B" : "#263B82F6"));
@@ -563,12 +633,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             TextView cntBadge = new TextView(this);
             cntBadge.setText(siteCountTag.replace("站", " 个站源"));
             cntBadge.setTextSize(10);
-            cntBadge.setTextColor(Color.parseColor("#FFB8C4DC"));
-            GradientDrawable cbg = new GradientDrawable();
-            cbg.setCornerRadius(ResUtil.dp2px(4));
-            cbg.setColor(Color.parseColor("#1AFFFFFF"));
-            cntBadge.setBackground(cbg);
-            cntBadge.setPadding(ResUtil.dp2px(6), ResUtil.dp2px(1), ResUtil.dp2px(6), ResUtil.dp2px(1));
+            cntBadge.setDuplicateParentStateEnabled(true);
+            cntBadge.setTextColor(getColorStateList(R.color.color_pill_subtext));
             LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cblp.setMarginStart(ResUtil.dp2px(6));
@@ -580,7 +646,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             TextView defTag = new TextView(this);
             defTag.setText("默认源");
             defTag.setTextSize(10);
-            defTag.setTextColor(Color.parseColor("#FFFBBF24"));
+            defTag.setTextColor(Color.parseColor("#FFD97706"));
             LinearLayout.LayoutParams dtp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dtp.setMarginStart(ResUtil.dp2px(6));
@@ -590,7 +656,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             TextView curTag = new TextView(this);
             curTag.setText("当前使用");
             curTag.setTextSize(10);
-            curTag.setTextColor(Color.parseColor("#FF60A5FA"));
+            curTag.setTextColor(Color.parseColor("#FF3B82F6"));
             LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             ctp.setMarginStart(ResUtil.dp2px(6));
@@ -610,7 +676,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         pinBtn.setLayoutParams(plp);
         ImageView pinIcon = new ImageView(this);
         pinIcon.setImageResource(isPinned ? R.drawable.ic_kdy_pin_filled : R.drawable.ic_kdy_pin);
-        if (!isPinned) pinIcon.setColorFilter(Color.parseColor("#99FFFFFF"));
+        if (!isPinned) {
+            pinIcon.setDuplicateParentStateEnabled(true);
+            androidx.core.widget.ImageViewCompat.setImageTintList(pinIcon, getColorStateList(R.color.color_icon_tint));
+        }
         FrameLayout.LayoutParams pilp = new FrameLayout.LayoutParams(ResUtil.dp2px(16), ResUtil.dp2px(16), Gravity.CENTER);
         pinIcon.setLayoutParams(pilp);
         pinBtn.addView(pinIcon);
@@ -877,7 +946,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             boolean kept = Keep.find(key) != null;
             App.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                mBinding.ivDetailKeep.setColorFilter(kept ? Color.parseColor("#FFFBBF24") : Color.parseColor("#D9E2F0"));
+                if (kept) {
+                    mBinding.ivDetailKeep.setColorFilter(Color.parseColor("#FFD97706"));
+                } else {
+                    mBinding.ivDetailKeep.clearColorFilter();
+                }
             });
         });
     }
@@ -1038,13 +1111,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
+        info.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         ilp.setMarginStart(ResUtil.dp2px(12));
         info.setLayoutParams(ilp);
 
         TextView title = new TextView(this);
         title.setText(item.getVodName());
-        title.setTextColor(Color.parseColor("#FFF4F4F2"));
+        title.setDuplicateParentStateEnabled(true);
+        title.setTextColor(getColorStateList(R.color.color_pill_text));
         title.setTextSize(14);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         title.setSingleLine(true);
@@ -1061,7 +1136,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         }
         TextView sub = new TextView(this);
         sub.setText(prog.length() > 0 ? prog.toString() : "点击继续播放");
-        sub.setTextColor(Color.parseColor("#FFA1A1AA"));
+        sub.setDuplicateParentStateEnabled(true);
+        sub.setTextColor(getColorStateList(R.color.color_pill_subtext));
         sub.setTextSize(12);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
@@ -1084,7 +1160,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (src.length() > 0) {
             TextView sourceTag = new TextView(this);
             sourceTag.setText(src.toString());
-            sourceTag.setTextColor(sameNode ? Color.parseColor("#FF71717A") : Color.parseColor("#FF93C5FD"));
+            sourceTag.setDuplicateParentStateEnabled(true);
+            sourceTag.setTextColor(sameNode ? getColorStateList(R.color.color_pill_subtext) : android.content.res.ColorStateList.valueOf(Color.parseColor("#FF3B82F6")));
             sourceTag.setTextSize(11);
             sourceTag.setSingleLine(true);
             sourceTag.setEllipsize(TextUtils.TruncateAt.END);
@@ -1158,14 +1235,18 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.result.observe(this, result -> {
+            if (TYPE_HISTORY.equals(mSelectedTypeId)) return;
             mAdapter.remove("progress");
             if (mSelectedTypeId.isEmpty() && result != null && result.getTypes() != null && !result.getTypes().isEmpty()) {
                 mHomeTypes = new ArrayList<>(result.getTypes());
-                renderCategories();
             }
             if (result == null || result.getList().isEmpty()) {
                 if (mSelectedTypeId.isEmpty() && !mHomeTypes.isEmpty()) {
-                    loadCategory(mHomeTypes.get(0).getTypeId());
+                    // Site has categories but NO home recommendation list -> do NOT show a dead "推荐" tab!
+                    mHasHomeRecommend = false;
+                    mSelectedTypeId = mHomeTypes.get(0).getTypeId();
+                    renderCategories();
+                    loadCategory(mSelectedTypeId);
                     return;
                 }
                 // Remember empty site so it is filtered out from Left Drawer & Search!
@@ -1173,6 +1254,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     DisplayTextCleaner.markSiteEmpty(VodConfig.getUrl(), getHome().getKey());
                 }
                 if (tryNextPlayableSite()) return;
+            }
+            if (mSelectedTypeId.isEmpty()) {
+                mHasHomeRecommend = true;
+                renderCategories();
             }
             mEmptySiteRetries = 0;
             addVideo(mResult = result);
@@ -1267,7 +1352,23 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void setFocus() {
         setLoading(false);
-        if (!mLeftDrawerOpen && !mRightDrawerOpen && !mHistoryDrawerOpen) mBinding.recycler.requestFocus();
+        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen) return;
+        View cur = getCurrentFocus();
+        if (cur != null && (isDescendantOf(cur, mBinding.categoryContainer) || isDescendantOf(cur, mBinding.toolbar))) {
+            return;
+        }
+        mBinding.recycler.requestFocus();
+    }
+
+    private boolean isDescendantOf(View child, View parent) {
+        if (child == null || parent == null) return false;
+        View cur = child;
+        while (cur != null) {
+            if (cur == parent) return true;
+            if (cur.getParent() instanceof View) cur = (View) cur.getParent();
+            else break;
+        }
+        return false;
     }
 
     private void updateTopSourcePill() {
@@ -1286,26 +1387,49 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void getVideo() {
+        if (mPendingTabSwitch != null) {
+            App.removeCallbacks(mPendingTabSwitch);
+            mPendingTabSwitch = null;
+        }
         mResult = Result.empty();
         mSelectedTypeId = "";
+        mHasHomeRecommend = true;
         updateTopSourcePill();
-        int index = getRecommendIndex();
-        if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
-        if (getHome().getKey().isEmpty()) return;
+        mAdapter.clear();
+        if (getHome() == null || getHome().getKey().isEmpty()) return;
         mViewModel.homeContent();
         mAdapter.add("progress");
     }
 
     private void loadCategory(String typeId) {
+        if (mPendingTabSwitch != null) {
+            App.removeCallbacks(mPendingTabSwitch);
+            mPendingTabSwitch = null;
+        }
         mSelectedTypeId = typeId;
-        int index = getRecommendIndex();
-        if (mAdapter.size() > index) mAdapter.removeItems(index, mAdapter.size() - index);
+        // CRITICAL: Update tab active states IN PLACE without removeAllViews() so TV remote focus NEVER jumps!
+        updateCategoryTabSelection();
+        mAdapter.clear();
+        if (TYPE_HISTORY.equals(typeId)) {
+            renderHistoryGridInMainArea();
+            return;
+        }
         mAdapter.add("progress");
-        renderCategories();
         if (typeId.isEmpty()) {
             mViewModel.homeContent();
         } else {
             mViewModel.categoryContent(getHome().getKey(), typeId, "1", false, new HashMap<>());
+        }
+    }
+
+    private void renderHistoryGridInMainArea() {
+        mAdapter.clear();
+        if (mCachedHistory == null || mCachedHistory.isEmpty()) return;
+        int cols = Math.max(2, Product.getColumn(Style.rect()));
+        for (List<History> rowItems : Lists.partition(mCachedHistory, cols)) {
+            ArrayObjectAdapter rowAdapter = new ArrayObjectAdapter(mPresenter);
+            rowAdapter.setItems(rowItems, null);
+            mAdapter.add(new ListRow(rowAdapter));
         }
     }
 
@@ -1325,15 +1449,28 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void renderCategories() {
+        // Preserve focused tab typeId if user's remote cursor is currently on the category bar
+        String focusedTypeId = null;
+        View curFocus = getCurrentFocus();
+        if (curFocus != null && isDescendantOf(curFocus, mBinding.categoryContainer) && curFocus.getTag() instanceof String) {
+            focusedTypeId = (String) curFocus.getTag();
+        }
         mBinding.categoryContainer.removeAllViews();
-        if (mHomeTypes.isEmpty()) {
+        boolean hasHistory = mCachedHistory != null && !mCachedHistory.isEmpty();
+        mRenderedHistoryTab = hasHistory;
+        if (mHomeTypes.isEmpty() && !hasHistory) {
             mBinding.categoryScroll.setVisibility(View.GONE);
             mBinding.categoryDivider.setVisibility(View.GONE);
             return;
         }
         mBinding.categoryScroll.setVisibility(View.VISIBLE);
         mBinding.categoryDivider.setVisibility(View.VISIBLE);
-        addCategoryTab("推荐", "");
+        if (mHasHomeRecommend) {
+            addCategoryTab("推荐", "");
+        }
+        if (hasHistory) {
+            addCategoryTab("最近观看", TYPE_HISTORY);
+        }
         int limit = Math.min(mHomeTypes.size(), 14);
         for (int i = 0; i < limit; i++) {
             Class c = mHomeTypes.get(i);
@@ -1341,47 +1478,62 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 addCategoryTab(DisplayTextCleaner.cleanName(c.getTypeName()), c.getTypeId());
             }
         }
+        if (focusedTypeId != null) {
+            for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
+                View child = mBinding.categoryContainer.getChildAt(i);
+                if (focusedTypeId.equals(child.getTag())) {
+                    child.requestFocus();
+                    break;
+                }
+            }
+        }
+    }
+
+    private void updateCategoryTabSelection() {
+        for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
+            View tab = mBinding.categoryContainer.getChildAt(i);
+            boolean active = mSelectedTypeId.equals(tab.getTag());
+            tab.setSelected(active);
+            if (tab instanceof TextView) {
+                TextView tv = (TextView) tab;
+                tv.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            }
+        }
     }
 
     private void addCategoryTab(String label, String typeId) {
         boolean active = typeId.equals(mSelectedTypeId);
-        LinearLayout tab = new LinearLayout(this);
-        tab.setOrientation(LinearLayout.VERTICAL);
+        TextView tab = new TextView(this);
+        tab.setTag(typeId);
+        tab.setText(label);
+        tab.setTextSize(14);
         tab.setGravity(Gravity.CENTER);
         tab.setFocusable(true);
         tab.setClickable(true);
+        tab.setSelected(active);
         tab.setBackgroundResource(R.drawable.bg_ghost_btn);
-        int padH = ResUtil.dp2px(12);
-        tab.setPadding(padH, 0, padH, 0);
+        tab.setTextColor(getColorStateList(R.color.color_pill_text));
+        tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        int padH = ResUtil.dp2px(13);
+        int padV = ResUtil.dp2px(5);
+        tab.setPadding(padH, padV, padH, padV);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
-        tlp.setMarginEnd(ResUtil.dp2px(8));
+                LinearLayout.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(32));
+        tlp.setMarginEnd(ResUtil.dp2px(6));
         tab.setLayoutParams(tlp);
 
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(14);
-        tv.setDuplicateParentStateEnabled(true);
-        tv.setGravity(Gravity.CENTER);
-        tv.setTextColor(active ? Color.parseColor("#FFF4F4F2") : Color.parseColor("#FF8E8E93"));
-        if (active) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
-        LinearLayout.LayoutParams tvlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, 0, 1f);
-        tv.setLayoutParams(tvlp);
-        tab.addView(tv);
-
-        View underline = new View(this);
-        underline.setBackgroundColor(active ? Color.parseColor("#FFF4F4F2") : Color.TRANSPARENT);
-        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ResUtil.dp2px(2));
-        underline.setLayoutParams(ulp);
-        tab.addView(underline);
-
+        // Modern TV UX: moving remote D-Pad focus onto a category tab auto-switches after 220ms (no OK needed!)
         tab.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) {
-                tv.setTextColor(Color.parseColor("#FF09090B"));
-            } else {
-                tv.setTextColor(active ? Color.parseColor("#FFF4F4F2") : Color.parseColor("#FF8E8E93"));
+                if (mPendingTabSwitch != null) App.removeCallbacks(mPendingTabSwitch);
+                if (!typeId.equals(mSelectedTypeId)) {
+                    mPendingTabSwitch = () -> {
+                        if (!isFinishing() && !isDestroyed() && v.hasFocus() && !typeId.equals(mSelectedTypeId)) {
+                            loadCategory(typeId);
+                        }
+                    };
+                    App.post(mPendingTabSwitch, 220);
+                }
             }
         });
         tab.setOnClickListener(v -> loadCategory(typeId));
@@ -1396,26 +1548,27 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         App.execute(() -> {
             List<History> items = History.getAll();
             App.post(() -> {
-                int historyHeaderIdx = getHistoryHeaderIndex();
-                if (items.isEmpty()) {
-                    if (historyHeaderIdx != -1) {
-                        if (historyHeaderIdx + 1 < mAdapter.size() && mAdapter.get(historyHeaderIdx + 1) instanceof ListRow) {
-                            mAdapter.removeItems(historyHeaderIdx, 2);
-                        } else {
-                            mAdapter.removeItems(historyHeaderIdx, 1);
-                        }
-                    }
-                } else {
-                    if (renew) mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
-                    if (historyHeaderIdx == -1) {
-                        mAdapter.add(0, R.string.home_history);
-                        mAdapter.add(1, new ListRow(mHistoryAdapter));
-                    } else if (renew) {
-                        mAdapter.replace(historyHeaderIdx + 1, new ListRow(mHistoryAdapter));
-                    }
-                    mHistoryAdapter.setItems(items, null);
+                if (isFinishing() || isDestroyed()) return;
+                mCachedHistory = items != null ? new ArrayList<>(items) : new ArrayList<>();
+                if (renew) mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
+                mHistoryAdapter.setItems(mCachedHistory, null);
+
+                boolean hasHistory = !mCachedHistory.isEmpty();
+                if (hasHistory != mRenderedHistoryTab) {
+                    renderCategories();
                 }
-                checkLastWatchDialog(items);
+                if (TYPE_HISTORY.equals(mSelectedTypeId)) {
+                    if (hasHistory) {
+                        renderHistoryGridInMainArea();
+                    } else if (mHasHomeRecommend) {
+                        loadCategory("");
+                    } else if (!mHomeTypes.isEmpty()) {
+                        loadCategory(mHomeTypes.get(0).getTypeId());
+                    } else {
+                        mAdapter.clear();
+                    }
+                }
+                checkLastWatchDialog(mCachedHistory);
             });
         });
     }
@@ -1428,36 +1581,35 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void setHistoryDelete(boolean delete) {
+        if (mPresenter == null) return;
         mPresenter.setDelete(delete);
-        mHistoryAdapter.notifyArrayItemRangeChanged(0, mHistoryAdapter.size());
+        if (TYPE_HISTORY.equals(mSelectedTypeId)) {
+            mAdapter.notifyArrayItemRangeChanged(0, mAdapter.size());
+        }
     }
 
     private void clearHistory() {
-        int h = getHistoryHeaderIndex();
-        if (h != -1) {
-            if (h + 1 < mAdapter.size() && mAdapter.get(h + 1) instanceof ListRow) mAdapter.removeItems(h, 2);
-            else mAdapter.removeItems(h, 1);
-        }
         App.execute(() -> AppDatabase.get().getHistoryDao().delete());
-        mPresenter.setDelete(false);
+        mCachedHistory.clear();
+        if (mPresenter != null) mPresenter.setDelete(false);
         mHistoryAdapter.clear();
+        if (mRenderedHistoryTab) renderCategories();
+        if (TYPE_HISTORY.equals(mSelectedTypeId)) {
+            if (mHasHomeRecommend) loadCategory("");
+            else if (!mHomeTypes.isEmpty()) loadCategory(mHomeTypes.get(0).getTypeId());
+            else mAdapter.clear();
+        }
     }
 
     private int getHistoryHeaderIndex() {
-        for (int i = 0; i < mAdapter.size(); i++) if (mAdapter.get(i).equals(R.string.home_history)) return i;
         return -1;
     }
 
     private int getHistoryIndex() {
-        int h = getHistoryHeaderIndex();
-        return h == -1 ? -1 : h + 1;
+        return -1;
     }
 
     private int getRecommendIndex() {
-        int h = getHistoryHeaderIndex();
-        if (h != -1) {
-            return (h + 1 < mAdapter.size() && mAdapter.get(h + 1) instanceof ListRow) ? h + 2 : h + 1;
-        }
         return 0;
     }
 
@@ -1633,14 +1785,19 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             AppDatabase.get().getHistoryDao().delete(item.getCid(), item.getKey());
             AppDatabase.get().getTrackDao().delete(item.getKey());
         });
+        mCachedHistory.remove(item);
         mHistoryAdapter.remove(item);
-        if (mHistoryAdapter.size() > 0) return;
-        int h = getHistoryHeaderIndex();
-        if (h != -1) {
-            if (h + 1 < mAdapter.size() && mAdapter.get(h + 1) instanceof ListRow) mAdapter.removeItems(h, 2);
-            else mAdapter.removeItems(h, 1);
+        if (mCachedHistory.isEmpty()) {
+            if (mPresenter != null) mPresenter.setDelete(false);
+            if (mRenderedHistoryTab) renderCategories();
+            if (TYPE_HISTORY.equals(mSelectedTypeId)) {
+                if (mHasHomeRecommend) loadCategory("");
+                else if (!mHomeTypes.isEmpty()) loadCategory(mHomeTypes.get(0).getTypeId());
+                else mAdapter.clear();
+            }
+        } else if (TYPE_HISTORY.equals(mSelectedTypeId)) {
+            renderHistoryGridInMainArea();
         }
-        mPresenter.setDelete(false);
     }
 
     @Override
@@ -1698,7 +1855,50 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         } else if (mBinding.recycler.getLayoutManager() instanceof LinearLayoutManager && ((LinearLayoutManager) mBinding.recycler.getLayoutManager()).findFirstVisibleItemPosition() > 0) {
             mBinding.recycler.smoothScrollToPosition(0);
         } else {
-            finish();
+            showExitDialog();
+        }
+    }
+
+    private void showExitDialog() {
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("退出看电影")
+                .setMessage("确定要退出应用并关闭后台服务吗？")
+                .setPositiveButton("退出应用", (d, w) -> {
+                    try {
+                        AppDatabase.backup();
+                        Server.get().stop();
+                        Source.get().exit();
+                    } catch (Throwable ignored) {
+                    }
+                    finishAffinity();
+                    android.os.Process.killProcess(android.os.Process.myPid());
+                })
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#FF111113"));
+            bg.setCornerRadius(ResUtil.dp2px(16));
+            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#1FFFFFFF"));
+            dialog.getWindow().setBackgroundDrawable(bg);
+        }
+        TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (titleTv != null) titleTv.setTextColor(Color.parseColor("#FFF4F4F2"));
+        TextView msgTv = dialog.findViewById(android.R.id.message);
+        if (msgTv != null) msgTv.setTextColor(Color.parseColor("#FFA1A1AA"));
+        android.widget.Button posBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+        if (posBtn != null) {
+            posBtn.setBackgroundResource(R.drawable.bg_secondary_btn);
+            posBtn.setTextColor(getColorStateList(R.color.color_pill_text));
+            posBtn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(6), ResUtil.dp2px(18), ResUtil.dp2px(6));
+            posBtn.post(posBtn::requestFocus);
+        }
+        if (negBtn != null) {
+            negBtn.setBackgroundResource(R.drawable.bg_secondary_btn);
+            negBtn.setTextColor(getColorStateList(R.color.color_pill_text));
+            negBtn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(6), ResUtil.dp2px(18), ResUtil.dp2px(6));
         }
     }
 

@@ -6,6 +6,7 @@ import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.server.process.Action;
 import com.fongmi.android.tv.server.process.Cache;
 import com.fongmi.android.tv.server.process.CloudDriveProcess;
+import com.fongmi.android.tv.server.process.CrashLogProcess;
 import com.fongmi.android.tv.server.process.Local;
 import com.fongmi.android.tv.server.process.Media;
 import com.fongmi.android.tv.server.process.Parse;
@@ -36,6 +37,7 @@ public class Nano extends NanoHTTPD {
         process.add(new Action());
         process.add(new Cache());
         process.add(new CloudDriveProcess());
+        process.add(new CrashLogProcess());
         process.add(new Local());
         process.add(new Media());
         process.add(new Parse());

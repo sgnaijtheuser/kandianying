@@ -43,6 +43,7 @@ import com.fongmi.android.tv.ui.dialog.SyncSettingsDialog;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.CloudDriveManager;
+import com.fongmi.android.tv.utils.CrashLogManager;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.QRCode;
@@ -108,6 +109,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.versionText.setText(BuildConfig.VERSION_NAME);
         mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
         refreshCloudDriveSummary();
+        refreshCrashSummary();
         setUpdateSourceText();
         setCacheText();
         setOtherText();
@@ -145,6 +147,8 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.live.setOnClickListener(this::onLive);
         mBinding.sourceSync.setOnClickListener(this::onSourceSync);
         mBinding.cloudDrive.setOnClickListener(this::onCloudDrive);
+        mBinding.crashLog.setOnClickListener(this::onCrashLog);
+        mBinding.exitApp.setOnClickListener(this::onExitApp);
         mBinding.wall.setOnClickListener(this::onWall);
         mBinding.proxy.setOnClickListener(this::onProxy);
         mBinding.cache.setOnClickListener(this::onCache);
@@ -187,8 +191,85 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                 : "夸克 / 阿里 / UC / 115 · 一次配置全源共享");
     }
 
+    private void refreshCrashSummary() {
+        int count = CrashLogManager.getCrashCount();
+        mBinding.crashLogText.setText(count > 0 ? "已记录 " + count + " 次闪退 · 点击查看" : "暂无闪退 · 点击查看");
+    }
+
+    private void onCrashLog(View view) {
+        String crashUrl = Server.get().getAddress() + "/crash";
+        int count = CrashLogManager.getCrashCount();
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = ResUtil.dp2px(20);
+        root.setPadding(pad, ResUtil.dp2px(12), pad, ResUtil.dp2px(8));
+
+        android.widget.LinearLayout topRow = new android.widget.LinearLayout(this);
+        topRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        topRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        android.widget.ImageView qr = new android.widget.ImageView(this);
+        qr.setImageBitmap(QRCode.getBitmap(crashUrl, 160, 1));
+        topRow.addView(qr, new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(128), ResUtil.dp2px(128)));
+
+        android.widget.TextView hint = new android.widget.TextView(this);
+        hint.setText("共记录 " + count + " 次闪退。\n\n手机或电脑在同一 Wi-Fi 下扫码或打开：\n" + crashUrl + "\n即可一键复制完整报错日志发给开发者定位。");
+        hint.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
+        hint.setTextSize(13);
+        hint.setLineSpacing(ResUtil.dp2px(3), 1f);
+        android.widget.LinearLayout.LayoutParams hlp = new android.widget.LinearLayout.LayoutParams(
+                0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hlp.setMarginStart(ResUtil.dp2px(16));
+        topRow.addView(hint, hlp);
+        root.addView(topRow);
+
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setFocusable(true);
+        android.widget.LinearLayout.LayoutParams svlp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(150));
+        svlp.topMargin = ResUtil.dp2px(14);
+        sv.setLayoutParams(svlp);
+        android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
+        sbg.setColor(android.graphics.Color.parseColor("#FF09090B"));
+        sbg.setCornerRadius(ResUtil.dp2px(10));
+        sv.setBackground(sbg);
+
+        android.widget.TextView logTv = new android.widget.TextView(this);
+        logTv.setText(CrashLogManager.getLatestPreview(1800));
+        logTv.setTextColor(android.graphics.Color.parseColor("#FFA1A1AA"));
+        logTv.setTextSize(11);
+        logTv.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(10), ResUtil.dp2px(12), ResUtil.dp2px(10));
+        sv.addView(logTv);
+        root.addView(sv);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("崩溃诊断日志")
+                .setView(root)
+                .setPositiveButton("关闭", null)
+                .setNegativeButton("清空日志", (d, w) -> {
+                    CrashLogManager.clear();
+                    refreshCrashSummary();
+                    Notify.show("已清空崩溃日志");
+                })
+                .create();
+        dialog.show();
+        styleDarkDialog(dialog);
+    }
+
+    private void onExitApp(View view) {
+        try {
+            AppDatabase.backup();
+            Server.get().stop();
+            Source.get().exit();
+        } catch (Throwable ignored) {
+        }
+        finishAffinity();
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
     private void onCloudDrive(View view) {
-        List<Site> tokenSites = new ArrayList<>();
+        Site scanSite = null;
         List<Site> allSites = VodConfig.get().getSites();
         if (allSites != null) {
             for (Site s : allSites) {
@@ -196,47 +277,122 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                 String name = s.getName() == null ? "" : s.getName();
                 String api = s.getApi() == null ? "" : s.getApi();
                 if (api.contains("KungFu404") || name.contains("Token") || name.contains("配置") || (name.contains("我的") && name.contains("网盘"))) {
-                    tokenSites.add(s);
+                    scanSite = s;
+                    break;
                 }
             }
         }
-        List<String> items = new ArrayList<>();
-        items.add("统一网盘凭证中心（手机扫码一次配置，全源共享）");
-        for (Site s : tokenSites) {
-            items.add("打开当前源「" + DisplayTextCleaner.cleanName(s.getName()) + "」（扫码登录并自动共享）");
-        }
-        items.add("手机扫码局域网推送（端口 9978）");
+        final Site finalScanSite = scanSite;
 
-        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
-            @Override
-            public View getView(int position, View convertView, android.view.ViewGroup parent) {
-                View v = super.getView(position, convertView, parent);
-                if (v instanceof android.widget.TextView) {
-                    android.widget.TextView tv = (android.widget.TextView) v;
-                    tv.setTextColor(android.graphics.Color.parseColor("#E6EEF8"));
-                    tv.setTextSize(15);
-                    tv.setPadding(ResUtil.dp2px(22), ResUtil.dp2px(14), ResUtil.dp2px(22), ResUtil.dp2px(14));
-                }
-                return v;
-            }
-        };
+        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int padH = ResUtil.dp2px(18);
+        container.setPadding(padH, ResUtil.dp2px(8), padH, ResUtil.dp2px(12));
+
+        final androidx.appcompat.app.AlertDialog[] holder = new androidx.appcompat.app.AlertDialog[1];
+
+        View opt1 = buildDialogOptionCard(
+                "手机扫码统一绑定（推荐）",
+                "用手机扫二维码，在网页里填一次夸克 / 阿里 / UC / 115 / 百度 Cookie，切换任何片源都自动生效",
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    showCloudQrDialog();
+                });
+        container.addView(opt1);
+
+        if (finalScanSite != null) {
+            View opt2 = buildDialogOptionCard(
+                    "打开当前片源自带扫码页（" + DisplayTextCleaner.cleanName(finalScanSite.getName()) + "）",
+                    "直接在电视上用微信/网盘 App 扫码登录，登录后也会自动共享给其他片源",
+                    () -> {
+                        if (holder[0] != null) holder[0].dismiss();
+                        VodConfig.get().setHome(finalScanSite);
+                        RefreshEvent.video();
+                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(finalScanSite.getName()) + "」，扫码登录即可");
+                        finish();
+                    });
+            container.addView(opt2);
+        }
+
+        View opt3 = buildDialogOptionCard(
+                "查看各网盘绑定状态",
+                "已绑定 " + CloudDriveManager.getBoundCount() + " / 6 个网盘（查看哪些网盘已经填好凭证）",
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    showCloudStatusDialog();
+                });
+        container.addView(opt3);
 
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("网盘登录配置（全源共享）")
-                .setAdapter(adapter, (d, which) -> {
-                    if (which == 0) {
-                        showCloudQrDialog();
-                    } else if (which <= tokenSites.size()) {
-                        Site target = tokenSites.get(which - 1);
-                        VodConfig.get().setHome(target);
-                        RefreshEvent.video();
-                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(target.getName()) + "」，扫码登录后将自动同步给其他源");
-                        finish();
-                    } else {
-                        PushActivity.start(this);
-                    }
-                })
-                .setNegativeButton("关闭", null)
+                .setTitle("网盘登录配置")
+                .setView(container)
+                .setNegativeButton("返回", null)
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+        styleDarkDialog(dialog);
+        opt1.post(opt1::requestFocus);
+    }
+
+    private View buildDialogOptionCard(String titleText, String descText, Runnable onClick) {
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setBackgroundResource(R.drawable.bg_drawer_item);
+        int padH = ResUtil.dp2px(14);
+        int padV = ResUtil.dp2px(12);
+        card.setPadding(padH, padV, padH, padV);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ResUtil.dp2px(8);
+        card.setLayoutParams(lp);
+
+        android.widget.TextView tvTitle = new android.widget.TextView(this);
+        tvTitle.setText(titleText);
+        tvTitle.setTextSize(15);
+        tvTitle.setTypeface(tvTitle.getTypeface(), android.graphics.Typeface.BOLD);
+        tvTitle.setDuplicateParentStateEnabled(true);
+        tvTitle.setTextColor(getColorStateList(R.color.color_pill_text));
+        card.addView(tvTitle);
+
+        android.widget.TextView tvDesc = new android.widget.TextView(this);
+        tvDesc.setText(descText);
+        tvDesc.setTextSize(12);
+        tvDesc.setLineSpacing(ResUtil.dp2px(2), 1f);
+        tvDesc.setDuplicateParentStateEnabled(true);
+        tvDesc.setTextColor(getColorStateList(R.color.color_pill_subtext));
+        android.widget.LinearLayout.LayoutParams dlp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = ResUtil.dp2px(4);
+        card.addView(tvDesc, dlp);
+
+        card.setOnClickListener(v -> onClick.run());
+        return card;
+    }
+
+    private void showCloudStatusDialog() {
+        java.util.Map<String, String> all = CloudDriveManager.getAll();
+        String[][] labels = {
+                {"quark", "夸克网盘（最常用 4K 源）"},
+                {"ali", "阿里云盘"},
+                {"uc", "UC 网盘"},
+                {"p115", "115 网盘"},
+                {"tianyi", "天翼云盘"},
+                {"baidu", "百度网盘"}
+        };
+        StringBuilder sb = new StringBuilder();
+        for (String[] pair : labels) {
+            boolean bound = !TextUtils.isEmpty(all.get(pair[0]));
+            sb.append(bound ? "● 已绑定   " : "○ 未绑定   ").append(pair[1]).append("\n");
+        }
+        sb.append("\n提示：所有凭证仅存放在本机，不会上传到任何服务器。");
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("网盘绑定状态")
+                .setMessage(sb.toString().trim())
+                .setPositiveButton("去扫码配置", (d, w) -> showCloudQrDialog())
+                .setNegativeButton("返回", null)
                 .create();
         dialog.show();
         styleDarkDialog(dialog);
@@ -257,15 +413,15 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         box.addView(qr);
 
         android.widget.TextView urlTv = new android.widget.TextView(this);
-        urlTv.setText("局域网浏览器访问或扫码：\n" + cloudUrl + "\n（一次填入夸克/阿里/UC/115，自动同步所有主流源）");
-        urlTv.setTextColor(android.graphics.Color.parseColor("#B8C4DC"));
+        urlTv.setText("手机与电视连接同一个 Wi-Fi，扫码或浏览器打开：\n" + cloudUrl + "\n（填完点保存，无需重启即可生效）");
+        urlTv.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
         urlTv.setTextSize(13);
         urlTv.setGravity(android.view.Gravity.CENTER);
         urlTv.setPadding(0, ResUtil.dp2px(12), 0, 0);
         box.addView(urlTv);
 
         androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
-                .setTitle("统一网盘凭证中心")
+                .setTitle("手机扫码统一绑定网盘")
                 .setView(box)
                 .setPositiveButton("本机浏览器打开", (d, w) -> {
                     try {
@@ -289,10 +445,17 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         }
         android.widget.TextView titleTv = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
         if (titleTv != null) titleTv.setTextColor(android.graphics.Color.parseColor("#FFF4F4F2"));
-        android.widget.Button posBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
-        if (posBtn != null) posBtn.setTextColor(android.graphics.Color.parseColor("#FFF4F4F2"));
-        android.widget.Button negBtn = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        if (negBtn != null) negBtn.setTextColor(android.graphics.Color.parseColor("#FF8E8E93"));
+        android.widget.TextView msgTv = dialog.findViewById(android.R.id.message);
+        if (msgTv != null) msgTv.setTextColor(android.graphics.Color.parseColor("#FFD4D4D8"));
+        int[] btnIds = {android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_NEUTRAL};
+        for (int id : btnIds) {
+            android.widget.Button btn = dialog.getButton(id);
+            if (btn != null) {
+                btn.setBackgroundResource(R.drawable.bg_secondary_btn);
+                btn.setTextColor(getColorStateList(R.color.color_pill_text));
+                btn.setPadding(ResUtil.dp2px(16), ResUtil.dp2px(6), ResUtil.dp2px(16), ResUtil.dp2px(6));
+            }
+        }
     }
 
     @Override
