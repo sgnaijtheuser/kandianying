@@ -48,17 +48,16 @@ jobs:
             printf "STORE_PASSWORD=kandianying2026\nKEY_ALIAS=kandianying\nKEY_PASSWORD=kandianying2026\n" > gradle.properties.local
           fi
 
-      - name: Build Leanback TV Release APKs (ARM64 + ARMv7a)
+      - name: Build Leanback TV Release APK (ARM64)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleLeanbackArm64_v8aRelease assembleLeanbackArmeabi_v7aRelease --no-daemon
+          ./gradlew assembleLeanbackArm64_v8aRelease --no-daemon
 
       - name: Collect APKs
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/leanbackArm64_v8a/release/*.apk dist/
-          cp android/app/build/outputs/apk/leanbackArmeabi_v7a/release/*.apk dist/
           ls -lh dist/
 
       - name: Publish GitHub Release
@@ -69,7 +68,7 @@ jobs:
           name: 看电影 ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
           body: |
             # leanback
-            - 极简影院风 16:9 宽屏与多尺寸自适应界面（智能流光头图）
-            - 内置云端自动找源测活（点播 + 4K网盘 + 全量直播）与失效自动切源
-            - 支持 APP 内一键检测与在线升级
+            - 仅构建 64 位 ARM64 正式版（适配坚果 N3 Ultra / OPPO Find N5 等现代设备）
+            - 全局思源黑体 + 5 套投影影院配色实时切换 + 现代电视统一焦点系统
+            - 内置云端自动找源测活（点播 + 4K 网盘 + 全量直播）、跨源历史续播与 App 内在线升级
           files: dist/*.apk
