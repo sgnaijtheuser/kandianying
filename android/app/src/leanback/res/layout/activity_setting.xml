@@ -661,23 +661,24 @@
                 android:orientation="horizontal">
 
                 <TextView
-                android:duplicateParentState="true"
+                    android:duplicateParentState="true"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="16dp"
-                    android:text="@string/setting_version"
+                    android:text="检查软件更新"
                     android:textColor="@color/color_pill_text"
                     android:textSize="18sp" />
 
                 <TextView
-                android:duplicateParentState="true"
+                    android:duplicateParentState="true"
                     android:id="@+id/versionText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
-                    android:textColor="@color/color_pill_text"
-                    android:textSize="18sp"
-                    tools:text="1.2.1" />
+                    android:singleLine="true"
+                    android:textColor="@color/color_pill_subtext"
+                    android:textSize="16sp"
+                    tools:text="v1.6.0 · 点击检查" />
 
             </LinearLayout>
         </LinearLayout>
@@ -716,6 +717,40 @@
                     android:textSize="18sp" />
 
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- 自动发送诊断日志到电脑 -->
+        <LinearLayout
+            android:id="@+id/autoLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/selector_item"
+            android:focusable="true"
+            android:orientation="horizontal">
+
+            <TextView
+                android:duplicateParentState="true"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:layout_weight="0.4"
+                android:text="自动发送诊断日志"
+                android:textColor="@color/color_pill_text"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/autoLogText"
+                android:duplicateParentState="true"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="0.6"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:singleLine="true"
+                android:text="已开启 · 发送到电脑"
+                android:textColor="@color/color_pill_subtext"
+                android:textSize="16sp" />
         </LinearLayout>
 
         <!-- 崩溃诊断日志 + 退出应用 -->

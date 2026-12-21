@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES_DIR = ROOT / "sources"
+LOGS_DIR = ROOT / "logs"
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
 PORT = 8787
 
 updating_lock = threading.Lock()
@@ -155,6 +157,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data["updating"] = is_updating
             self._send(200, json.dumps(data, ensure_ascii=False).encode("utf-8"))
             return
+        if self.path == "/api/logs":
+            files = sorted(LOGS_DIR.glob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True)[:20]
+            items = [{"name": f.name, "size": f.stat().st_size} for f in files]
+            self._send(200, json.dumps({"logs": items}, ensure_ascii=False).encode("utf-8"))
+            return
         if self.path.startswith("/sources/"):
             fname = Path(self.path).name
             fpath = SOURCES_DIR / fname
@@ -172,6 +179,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     is_updating = True
                     threading.Thread(target=run_updater_bg, daemon=True).start()
             self._send(200, b'{"ok":true}')
+            return
+        if self.path == "/api/logs":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 512 * 1024)) if length > 0 else b""
+                text = raw.decode("utf-8", errors="replace")
+                reason = self.headers.get("X-Log-Reason", "diag").strip() or "diag"
+                safe_reason = "".join(c if c.isalnum() or c in "-_" else "_" for c in reason)[:32]
+                from datetime import datetime
+                ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                fname = f"kdy_{ts}_{safe_reason}.log"
+                (LOGS_DIR / fname).write_text(text, encoding="utf-8")
+                (LOGS_DIR / "latest.log").write_text(text, encoding="utf-8")
+                print(f"[LOG RECEIVED] saved {LOGS_DIR / fname} ({len(text)} chars)", flush=True)
+                self._send(200, json.dumps({"ok": True, "file": fname}).encode("utf-8"))
+            except Exception as e:
+                self._send(500, json.dumps({"ok": False, "error": str(e)}).encode("utf-8"))
             return
         self._send(404, b'{"error":"not found"}')
 

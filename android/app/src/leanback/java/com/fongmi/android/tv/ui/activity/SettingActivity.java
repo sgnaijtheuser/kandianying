@@ -46,6 +46,7 @@ import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.CrashLogManager;
+import com.fongmi.android.tv.utils.DiagLogUploader;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.QRCode;
@@ -108,9 +109,10 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.vodUrl.setText(VodConfig.getDesc());
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         mBinding.wallUrl.setText(WallConfig.getDesc());
-        mBinding.versionText.setText(BuildConfig.VERSION_NAME);
+        mBinding.versionText.setText("v" + BuildConfig.VERSION_NAME + " · 点击检查");
         mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
         refreshCloudDriveSummary();
+        refreshAutoLogSummary();
         refreshCrashSummary();
         applyCurrentThemeToSetting();
         setUpdateSourceText();
@@ -151,6 +153,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.sourceSync.setOnClickListener(this::onSourceSync);
         mBinding.cloudDrive.setOnClickListener(this::onCloudDrive);
         mBinding.cinemaTheme.setOnClickListener(this::onCinemaTheme);
+        mBinding.autoLog.setOnClickListener(this::onAutoLog);
         mBinding.crashLog.setOnClickListener(this::onCrashLog);
         mBinding.exitApp.setOnClickListener(this::onExitApp);
         mBinding.wall.setOnClickListener(this::onWall);
@@ -193,6 +196,93 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.cloudDriveText.setText(bound > 0
                 ? "已绑定 " + bound + " 个网盘 · 全源自动共享"
                 : "夸克 / 阿里 / UC / 115 · 一次配置全源共享");
+    }
+
+    private void refreshAutoLogSummary() {
+        boolean on = DiagLogUploader.isAutoSendEnabled();
+        String host = DiagLogUploader.getServerUrl().replace("http://", "").replace("https://", "");
+        mBinding.autoLogText.setText(on ? ("已开启 · " + host) : "已关闭 · 点击设置");
+    }
+
+    private void onAutoLog(View view) {
+        boolean enabled = DiagLogUploader.isAutoSendEnabled();
+        android.widget.LinearLayout list = new android.widget.LinearLayout(this);
+        list.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final androidx.appcompat.app.AlertDialog[] holder = new androidx.appcompat.app.AlertDialog[1];
+
+        View optToggle = ObsidianDialog.buildOptionCard(
+                this,
+                enabled ? "关闭自动发送诊断日志" : "开启自动发送诊断日志（推荐）",
+                "开启后，发生闪退或启动缓慢时会自动将日志发送到电脑 kandianying/logs/ 目录",
+                enabled,
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    DiagLogUploader.setAutoSendEnabled(!enabled);
+                    refreshAutoLogSummary();
+                    Notify.show(!enabled ? "已开启自动发送诊断日志" : "已关闭自动发送诊断日志");
+                });
+        list.addView(optToggle);
+
+        View optNow = ObsidianDialog.buildOptionCard(
+                this,
+                "立即发送一次诊断日志到电脑",
+                "立刻把本次启动耗时与崩溃堆栈发送到 " + DiagLogUploader.getServerUrl(),
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    Notify.show("正在发送诊断日志...");
+                    DiagLogUploader.uploadAsync("manual", true, (ok, msg) -> Notify.show(msg));
+                });
+        list.addView(optNow);
+
+        View optHost = ObsidianDialog.buildOptionCard(
+                this,
+                "修改电脑日志接收地址",
+                "当前地址：" + DiagLogUploader.getServerUrl() + "（电脑需运行 local-hub/server.py）",
+                () -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    showEditLogServerDialog();
+                });
+        list.addView(optHost);
+
+        holder[0] = ObsidianDialog.show(
+                this,
+                "自动发送诊断日志",
+                null,
+                list,
+                null,
+                null,
+                "返回",
+                null,
+                false
+        );
+        optToggle.post(optToggle::requestFocus);
+    }
+
+    private void showEditLogServerDialog() {
+        EditText input = new EditText(this);
+        input.setText(DiagLogUploader.getServerUrl());
+        input.setSingleLine(true);
+        input.setTextColor(CinemaTheme.current().text);
+        input.setHint("例如 http://192.168.1.14:8787");
+        input.setHintTextColor(CinemaTheme.current().textDim);
+        input.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(10), ResUtil.dp2px(12), ResUtil.dp2px(10));
+        input.setBackground(CinemaTheme.settingRowBg());
+
+        ObsidianDialog.show(
+                this,
+                "设置电脑日志接收地址",
+                "请输入电脑的局域网 IP 与端口（默认 8787）：",
+                input,
+                "保存",
+                () -> {
+                    DiagLogUploader.setServerUrl(input.getText().toString());
+                    refreshAutoLogSummary();
+                    Notify.show("已保存：" + DiagLogUploader.getServerUrl());
+                },
+                "取消",
+                null,
+                false
+        );
     }
 
     private void refreshCrashSummary() {
@@ -641,10 +731,12 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     }
 
     private void onVersion(View view) {
+        Notify.show("正在检查最新版本...");
         Updater.get().start(this, true);
     }
 
     private boolean onVersionDev(View view) {
+        Notify.show("正在检查最新版本...");
         Updater.get().start(this, true);
         return true;
     }

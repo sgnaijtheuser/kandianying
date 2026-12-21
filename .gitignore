@@ -6,6 +6,7 @@ android/local.properties
 android/gradle.properties.local
 android/keystore/
 dist/
+logs/
 *.iml
 .idea/
 __pycache__/

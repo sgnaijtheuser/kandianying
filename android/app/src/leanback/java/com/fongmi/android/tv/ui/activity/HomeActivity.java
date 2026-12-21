@@ -67,6 +67,7 @@ import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.CloudDriveManager;
+import com.fongmi.android.tv.utils.DiagLogUploader;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.DoubanMetadataHelper;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -113,6 +114,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private Runnable mPendingTabSwitch;
     private int mOverlaySweepCount = 0;
     private int mAppliedThemeId = -1;
+    private boolean mKeepDrawerOpen = false;
+    private boolean mFirstPostersLogged = false;
+    private final HashMap<String, Result> mCategoryCache = new HashMap<>();
+    private final HashMap<String, Long> mCategoryCacheTime = new HashMap<>();
+    private static final long CATEGORY_CACHE_TTL_MS = 5 * 60 * 1000L;
 
     // Drawer states & remote focus restoration
     private boolean mLeftDrawerOpen = false;
@@ -150,6 +156,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         setupSpinnerAnim();
         applyCurrentTheme();
         installSpiderOverlayInterceptor();
+        DiagLogUploader.trace("HomeActivity.initView");
+        DiagLogUploader.uploadPendingCrashIfAny();
         setRecyclerView();
         setViewModel();
         setAdapter();
@@ -184,11 +192,19 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             Notify.show("已清空观看历史");
         });
 
+        // Right Keep / Favorite Drawer actions (Pure Remote D-Pad: BACK closes drawer)
+        mBinding.keepDrawerOverlay.setOnClickListener(v -> closeKeepDrawer());
+        mBinding.btnClearAllKeep.setOnClickListener(v -> {
+            App.execute(Keep::deleteAll);
+            renderKeepDrawer();
+            Notify.show("已清空收藏");
+        });
+
         // Top-right 5 global actions
         mBinding.btnNavSearch.setOnClickListener(v -> SearchActivity.start(this));
         mBinding.btnNavLive.setOnClickListener(v -> LiveActivity.start(this));
         mBinding.btnNavHistory.setOnClickListener(v -> openHistoryDrawer());
-        mBinding.btnNavKeep.setOnClickListener(v -> KeepActivity.start(this));
+        mBinding.btnNavKeep.setOnClickListener(v -> openKeepDrawer());
         mBinding.btnNavSetting.setOnClickListener(v -> SettingActivity.start(this));
 
         // Standard RecyclerView scroll listener: clears sticky focus on touch drag -> 100% ZERO snap-back!
@@ -248,6 +264,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         // Right Watch History Drawer
         mBinding.historyDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
         CinemaTheme.styleButtonOrNav(mBinding.btnClearAllHistory, false);
+
+        // Right Keep Drawer
+        mBinding.keepDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        CinemaTheme.styleButtonOrNav(mBinding.btnClearAllKeep, false);
 
         // Re-theme existing category tabs in place without losing focus
         for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
@@ -499,6 +519,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void openLeftDrawer(boolean showSitesFirst) {
         if (mRightDrawerOpen) closeRightDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
+        if (mKeepDrawerOpen) closeKeepDrawer();
         mLastFocusedBeforeDrawer = getCurrentFocus();
         lockMainCanvasFocus(true);
         mLeftTabSites = showSitesFirst;
@@ -840,6 +861,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void openRightDetailDrawer(Vod item) {
         if (mLeftDrawerOpen) closeLeftDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
+        if (mKeepDrawerOpen) closeKeepDrawer();
         mLastFocusedBeforeDrawer = getCurrentFocus();
         lockMainCanvasFocus(true);
         mDetailVod = item;
@@ -1091,6 +1113,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void openHistoryDrawer() {
         if (mLeftDrawerOpen) closeLeftDrawer();
         if (mRightDrawerOpen) closeRightDrawer();
+        if (mKeepDrawerOpen) closeKeepDrawer();
         mLastFocusedBeforeDrawer = getCurrentFocus();
         lockMainCanvasFocus(true);
         mHistoryDrawerOpen = true;
@@ -1289,6 +1312,228 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         return row;
     }
 
+    // ==================== RIGHT SLIDE-IN KEEP / FAVORITE DRAWER ====================
+
+    private void openKeepDrawer() {
+        if (mLeftDrawerOpen) closeLeftDrawer();
+        if (mRightDrawerOpen) closeRightDrawer();
+        if (mHistoryDrawerOpen) closeHistoryDrawer();
+        mLastFocusedBeforeDrawer = getCurrentFocus();
+        lockMainCanvasFocus(true);
+        mKeepDrawerOpen = true;
+        renderKeepDrawer(true);
+        mBinding.keepDrawerOverlay.setVisibility(View.VISIBLE);
+        mBinding.keepDrawerOverlay.setAlpha(0f);
+        mBinding.keepDrawerOverlay.animate().alpha(1f).setDuration(190).start();
+        mBinding.keepDrawerPanel.post(() -> {
+            float w = mBinding.keepDrawerPanel.getWidth();
+            if (w <= 0) w = ResUtil.dp2px(380);
+            mBinding.keepDrawerPanel.setTranslationX(w);
+            mBinding.keepDrawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(220)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        });
+    }
+
+    private void closeKeepDrawer() {
+        if (!mKeepDrawerOpen) return;
+        mKeepDrawerOpen = false;
+        float w = mBinding.keepDrawerPanel.getWidth();
+        if (w <= 0) w = ResUtil.dp2px(380);
+        mBinding.keepDrawerPanel.animate()
+                .translationX(w)
+                .setDuration(170)
+                .start();
+        mBinding.keepDrawerOverlay.animate()
+                .alpha(0f)
+                .setDuration(170)
+                .withEndAction(() -> {
+                    mBinding.keepDrawerOverlay.setVisibility(View.GONE);
+                    restoreFocusAfterDrawer();
+                })
+                .start();
+    }
+
+    private void renderKeepDrawer() {
+        renderKeepDrawer(false);
+    }
+
+    private void renderKeepDrawer(boolean requestInitialFocus) {
+        App.execute(() -> {
+            List<Keep> items = Keep.getVod();
+            HashMap<Integer, String> nodeNames = new HashMap<>();
+            List<Config> configs = Config.getAll(0);
+            if (configs != null) {
+                for (Config c : configs) {
+                    if (c == null) continue;
+                    nodeNames.put(c.getId(), cleanNodeLabel(c.getDesc()));
+                }
+            }
+            App.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mBinding.keepDrawerList.removeAllViews();
+                if (items == null || items.isEmpty()) {
+                    TextView empty = new TextView(this);
+                    empty.setText("暂无收藏影片\n在影片详情或播放页点击收藏即可加入这里");
+                    empty.setTextColor(CinemaTheme.current().textDim);
+                    empty.setTextSize(13);
+                    empty.setGravity(Gravity.CENTER);
+                    empty.setLineSpacing(ResUtil.dp2px(4), 1f);
+                    empty.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(48), ResUtil.dp2px(12), ResUtil.dp2px(48));
+                    mBinding.keepDrawerList.addView(empty);
+                    if (requestInitialFocus && mKeepDrawerOpen) {
+                        mBinding.btnClearAllKeep.requestFocus();
+                    }
+                    return;
+                }
+                int limit = Math.min(items.size(), 60);
+                View firstRow = null;
+                for (int i = 0; i < limit; i++) {
+                    Keep k = items.get(i);
+                    View row = buildKeepDrawerRow(k, nodeNames.get(k.getCid()));
+                    if (firstRow == null) firstRow = row;
+                    mBinding.keepDrawerList.addView(row);
+                }
+                if (requestInitialFocus && mKeepDrawerOpen && firstRow != null) {
+                    View target = firstRow;
+                    target.post(target::requestFocus);
+                }
+            });
+        });
+    }
+
+    private View buildKeepDrawerRow(Keep item, @Nullable String nodeName) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setBackground(CinemaTheme.drawerItemBg());
+        int padH = ResUtil.dp2px(10);
+        int padV = ResUtil.dp2px(9);
+        row.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = ResUtil.dp2px(6);
+        row.setLayoutParams(rlp);
+
+        ImageView thumb = new ImageView(this);
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable tbg = new GradientDrawable();
+        tbg.setCornerRadius(ResUtil.dp2px(6));
+        tbg.setColor(CinemaTheme.current().surface);
+        thumb.setBackground(tbg);
+        thumb.setClipToOutline(true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ResUtil.dp2px(46), ResUtil.dp2px(62));
+        thumb.setLayoutParams(tlp);
+        ImgUtil.rect(item.getVodName(), item.getVodPic(), thumb);
+        row.addView(thumb);
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setDuplicateParentStateEnabled(true);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        ilp.setMarginStart(ResUtil.dp2px(12));
+        info.setLayoutParams(ilp);
+
+        TextView title = new TextView(this);
+        title.setText(item.getVodName());
+        title.setIncludeFontPadding(false);
+        title.setDuplicateParentStateEnabled(true);
+        title.setTextColor(CinemaTheme.pillTextColors());
+        title.setTextSize(14);
+        title.setTypeface(ObsidianDialog.appFont(this), android.graphics.Typeface.BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(title);
+
+        StringBuilder src = new StringBuilder();
+        boolean sameNode = item.getCid() == VodConfig.getCid();
+        if (!TextUtils.isEmpty(nodeName)) {
+            src.append(sameNode ? nodeName : ("跨源 · " + nodeName));
+        }
+        String siteName = DisplayTextCleaner.cleanName(item.getSiteName());
+        if (!TextUtils.isEmpty(siteName)) {
+            if (src.length() > 0) src.append(" · ");
+            src.append(siteName);
+        }
+        TextView sourceTag = new TextView(this);
+        sourceTag.setText(src.length() > 0 ? src.toString() : "点击播放");
+        sourceTag.setIncludeFontPadding(false);
+        sourceTag.setDuplicateParentStateEnabled(true);
+        sourceTag.setTextColor(sameNode ? CinemaTheme.pillSubTextColors() : android.content.res.ColorStateList.valueOf(CinemaTheme.current().accent));
+        sourceTag.setTextSize(12);
+        sourceTag.setSingleLine(true);
+        sourceTag.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stlp.topMargin = ResUtil.dp2px(5);
+        sourceTag.setLayoutParams(stlp);
+        info.addView(sourceTag);
+
+        row.addView(info);
+
+        row.setOnClickListener(v -> {
+            closeKeepDrawer();
+            onKeepItemClick(item);
+        });
+        row.setOnLongClickListener(v -> {
+            App.execute(item::delete);
+            renderKeepDrawer();
+            Notify.show("已取消收藏：" + item.getVodName());
+            return true;
+        });
+        return row;
+    }
+
+    private void onKeepItemClick(Keep item) {
+        if (item == null) return;
+        if (item.getCid() == VodConfig.getCid() && VodConfig.get().hasSite(item.getSiteKey())) {
+            VideoActivity.start(this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+            return;
+        }
+        App.execute(() -> {
+            Config orig = Config.find(item.getCid());
+            if (orig != null && !orig.isEmpty() && item.getCid() != VodConfig.getCid()) {
+                orig.update();
+                App.post(() -> {
+                    Notify.show("正在切回原片源播放收藏...");
+                    VodConfig.load(orig, new Callback() {
+                        @Override
+                        public void success() {
+                            AutoSourceManager.resetFailoverCounter();
+                            RefreshEvent.config();
+                            RefreshEvent.video();
+                            if (VodConfig.get().hasSite(item.getSiteKey())) {
+                                VideoActivity.start(HomeActivity.this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+                            } else {
+                                Notify.show("原站点已更新，正在为您全网搜索该片");
+                                CollectActivity.start(HomeActivity.this, item.getVodName());
+                            }
+                        }
+
+                        @Override
+                        public void error(String msg) {
+                            Notify.show("原节点暂不可用，正在为您全网搜索该片");
+                            CollectActivity.start(HomeActivity.this, item.getVodName());
+                        }
+                    });
+                });
+            } else {
+                App.post(() -> {
+                    if (VodConfig.get().hasSite(item.getSiteKey())) {
+                        VideoActivity.start(HomeActivity.this, item.getSiteKey(), item.getVodId(), item.getVodName(), item.getVodPic());
+                    } else {
+                        Notify.show("原站点已下线，正在为您全网搜索该片");
+                        CollectActivity.start(HomeActivity.this, item.getVodName());
+                    }
+                });
+            }
+        });
+    }
+
     // ==================== CORE DATA & SOURCE SYNC ====================
 
     private void syncRemoteSources() {
@@ -1366,8 +1611,23 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 mHasHomeRecommend = true;
                 renderCategories();
             }
+            // Cache this site + category result in memory for 5 min for 0ms instant tab switches!
+            if (getHome() != null && !TextUtils.isEmpty(getHome().getKey())) {
+                String cacheKey = getHome().getKey() + "::" + mSelectedTypeId;
+                mCategoryCache.put(cacheKey, result);
+                mCategoryCacheTime.put(cacheKey, System.currentTimeMillis());
+            }
             mEmptySiteRetries = 0;
             addVideo(mResult = result);
+            if (!mFirstPostersLogged) {
+                mFirstPostersLogged = true;
+                long elapsed = DiagLogUploader.elapsedSinceLaunchMs();
+                DiagLogUploader.trace("First posters rendered: " + (result.getList() != null ? result.getList().size() : 0)
+                        + " items on site=" + (getHome() != null ? getHome().getName() : ""));
+                if (elapsed > 8000L) {
+                    DiagLogUploader.uploadIfSlow(elapsed, "First posters took " + elapsed + "ms");
+                }
+            }
         });
     }
 
@@ -1400,11 +1660,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         String cleanNode = cleanNodeLabel(cfg.getDesc());
         mBinding.tvCurrentSource.setText(TextUtils.isEmpty(cleanNode) ? "切换片源中..." : (cleanNode + " · 加载中..."));
         mHomeTypes.clear();
+        mCategoryCache.clear();
+        mCategoryCacheTime.clear();
         mBinding.categoryContainer.removeAllViews();
         mAdapter.clear();
         mAdapter.add("progress");
         setLoading(true);
         AutoSourceManager.resetFailoverCounter();
+        DiagLogUploader.trace("switchToNode -> " + cleanNode);
         App.execute(() -> {
             DisplayTextCleaner.clearDeadSites(cfg.getUrl());
             cfg.update();
@@ -1425,19 +1688,62 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void initConfig() {
         if (isLoading()) return;
         setLoading(true);
-        AutoSourceManager.bootstrapIfNeeded(false, (count, activeChanged, message) -> {
-            if (count > 0 && !message.isEmpty()) Notify.show(message);
-            App.execute(() -> {
-                Config wall = Config.wall();
-                Config live = Config.live();
-                Config vod = Config.vod();
+        DiagLogUploader.trace("initConfig start");
+        App.execute(() -> {
+            Config wall = Config.wall();
+            Config live = Config.live();
+            Config vod = Config.vod();
+            if (!vod.isEmpty()) {
+                // FAST BOOT: Immediately load local cached source without waiting for GitHub remote sync!
+                DiagLogUploader.trace("Fast boot using cached node: " + cleanNodeLabel(vod.getDesc()));
                 App.post(() -> {
                     WallConfig.get().init(wall);
                     LiveConfig.get().init(live).load();
                     VodConfig.get().init(vod).load(getCallback());
                 });
-            });
+                // Run cloud source refresh silently in background for future updates
+                AutoSourceManager.bootstrapIfNeeded(false, (count, activeChanged, message) -> {
+                    DiagLogUploader.trace("Background sync done: count=" + count + ", activeChanged=" + activeChanged);
+                    if (mLeftDrawerOpen) renderLeftDrawerContent();
+                });
+            } else {
+                // First install ever: fetch remote sources first
+                DiagLogUploader.trace("First install bootstrap");
+                AutoSourceManager.bootstrapIfNeeded(false, (count, activeChanged, message) -> {
+                    if (count > 0 && !message.isEmpty()) Notify.show(message);
+                    App.execute(() -> {
+                        Config w2 = Config.wall();
+                        Config l2 = Config.live();
+                        Config v2 = Config.vod();
+                        App.post(() -> {
+                            WallConfig.get().init(w2);
+                            LiveConfig.get().init(l2).load();
+                            VodConfig.get().init(v2).load(getCallback());
+                        });
+                    });
+                });
+            }
         });
+    }
+
+    private void pickFastInitialSiteIfNeeded() {
+        Site cur = getHome();
+        String nodeUrl = VodConfig.getUrl();
+        boolean badCurrent = cur == null || TextUtils.isEmpty(cur.getKey())
+                || DisplayTextCleaner.isJunkSite(cur)
+                || isConfigOrQrSite(cur)
+                || DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, cur.getKey());
+        if (!badCurrent) return;
+        List<Site> sites = VodConfig.get().getSites();
+        if (sites == null || sites.isEmpty()) return;
+        for (Site s : sites) {
+            if (s == null || TextUtils.isEmpty(s.getKey())) continue;
+            if (DisplayTextCleaner.isJunkSite(s) || isConfigOrQrSite(s) || DisplayTextCleaner.isMagnetSite(s)) continue;
+            if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, s.getKey())) continue;
+            DiagLogUploader.trace("Auto-skipped slow/empty default site -> " + s.getName());
+            VodConfig.get().setHome(s);
+            return;
+        }
     }
 
     private Callback getCallback() {
@@ -1454,6 +1760,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             public void success() {
                 mEmptySiteRetries = 0;
                 AutoSourceManager.resetFailoverCounter();
+                DiagLogUploader.trace("VodConfig loaded: " + (VodConfig.get().getSites() != null ? VodConfig.get().getSites().size() : 0) + " sites");
+                pickFastInitialSiteIfNeeded();
                 mBinding.progressLayout.showContent();
                 updateTopSourcePill();
                 checkAction(getIntent());
@@ -1464,6 +1772,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
             @Override
             public void error(String msg) {
+                DiagLogUploader.trace("VodConfig error: " + msg);
                 if (AutoSourceManager.tryFailover(this)) return;
                 mBinding.progressLayout.showContent();
                 updateTopSourcePill();
@@ -1488,7 +1797,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void setFocus() {
         setLoading(false);
-        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen) return;
+        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
         View cur = getCurrentFocus();
         if (cur != null && (isDescendantOf(cur, mBinding.categoryContainer) || isDescendantOf(cur, mBinding.toolbar))) {
             return;
@@ -1551,6 +1860,17 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             renderHistoryGridInMainArea();
             return;
         }
+        // Check 5-minute in-memory per-site category cache for 0ms instant tab switches!
+        if (getHome() != null && !TextUtils.isEmpty(getHome().getKey())) {
+            String cacheKey = getHome().getKey() + "::" + typeId;
+            Result cached = mCategoryCache.get(cacheKey);
+            Long ts = mCategoryCacheTime.get(cacheKey);
+            if (cached != null && ts != null && (System.currentTimeMillis() - ts) < CATEGORY_CACHE_TTL_MS
+                    && cached.getList() != null && !cached.getList().isEmpty()) {
+                addVideo(mResult = cached);
+                return;
+            }
+        }
         mAdapter.add("progress");
         if (typeId.isEmpty()) {
             mViewModel.homeContent();
@@ -1602,11 +1922,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         }
         mBinding.categoryScroll.setVisibility(View.VISIBLE);
         mBinding.categoryDivider.setVisibility(View.VISIBLE);
-        if (mHasHomeRecommend) {
-            addCategoryTab("推荐", "");
-        }
+        // ALWAYS place "最近观看" as Tab #1 (leftmost), while default active tab stays "推荐" or category #1!
         if (hasHistory) {
             addCategoryTab("最近观看", TYPE_HISTORY);
+        }
+        if (mHasHomeRecommend) {
+            addCategoryTab("推荐", "");
         }
         int limit = Math.min(mHomeTypes.size(), 14);
         for (int i = 0; i < limit; i++) {
@@ -1782,6 +2103,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             case HISTORY:
                 getHistory();
                 if (mHistoryDrawerOpen) renderHistoryDrawer();
+                break;
+            case KEEP:
+                if (mKeepDrawerOpen) renderKeepDrawer();
                 break;
             case SIZE:
                 getVideo();
@@ -1967,6 +2291,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (isConfigOrQrSite(item) && prev != null && !isConfigOrQrSite(prev) && !TextUtils.isEmpty(prev.getKey())) {
             sReturnSiteKey = prev.getKey();
         }
+        mCategoryCache.clear();
+        mCategoryCacheTime.clear();
         VodConfig.get().setHome(item);
         updateTopSourcePill();
         mHomeTypes.clear();
@@ -2033,7 +2359,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     @Override
     protected void onBackPress() {
-        if (mHistoryDrawerOpen) {
+        if (mKeepDrawerOpen) {
+            closeKeepDrawer();
+        } else if (mHistoryDrawerOpen) {
             closeHistoryDrawer();
         } else if (mRightDrawerOpen) {
             closeRightDrawer();

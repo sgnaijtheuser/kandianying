@@ -69,6 +69,7 @@ import com.fongmi.android.tv.ui.custom.CustomKeyDownVod;
 import com.fongmi.android.tv.ui.custom.CustomMovement;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
 import com.fongmi.android.tv.ui.dialog.DescDialog;
+import com.fongmi.android.tv.ui.dialog.ObsidianDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.ui.presenter.ArrayPresenter;
@@ -77,7 +78,9 @@ import com.fongmi.android.tv.ui.presenter.FlagPresenter;
 import com.fongmi.android.tv.ui.presenter.ParsePresenter;
 import com.fongmi.android.tv.ui.presenter.PartPresenter;
 import com.fongmi.android.tv.ui.presenter.QuickPresenter;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.Clock;
+import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.CastUtil;
@@ -143,6 +146,11 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     private View mFocus1;
     private View mFocus2;
     private String tag;
+    private boolean mPlayerDrawerOpen = false;
+    private boolean mPlayerTabSources = false;
+    private boolean mExitDialogShowing = false;
+    private boolean mDrawerSearching = false;
+    private Vod mCurrentDetailVod;
 
     public static void push(FragmentActivity activity, String text) {
         if (FileChooser.isValid(activity, Uri.parse(text))) file(activity, FileChooser.getPathFromUri(activity, Uri.parse(text)));
@@ -292,6 +300,8 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
         setViewModel();
         checkCast();
         checkId();
+        // Enter pure full-screen playback immediately (no ugly half-screen intermediate page!)
+        mBinding.video.post(this::enterFullscreen);
     }
 
     @Override
@@ -322,7 +332,14 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
         mBinding.control.player.setOnClickListener(view -> onChoose());
         mBinding.control.decode.setOnClickListener(view -> onDecode());
         mBinding.control.ending.setOnClickListener(view -> onEnding());
-        mBinding.control.change2.setOnClickListener(view -> onChange());
+        mBinding.control.change2.setOnClickListener(view -> {
+            hideControl();
+            openPlayerDrawer(true);
+        });
+        mBinding.playerDrawerOverlay.setOnClickListener(view -> closePlayerDrawer());
+        mBinding.tabPlayerDetail.setOnClickListener(view -> switchPlayerDrawerTab(false));
+        mBinding.tabPlayerSources.setOnClickListener(view -> switchPlayerDrawerTab(true));
+        mBinding.btnPlayerDrawerKeep.setOnClickListener(view -> onKeep());
         mBinding.control.danmaku.setOnClickListener(view -> onDanmaku());
         mBinding.control.opening.setOnClickListener(view -> onOpening());
         mBinding.control.speed.setOnLongClickListener(view -> onSpeedLong());
@@ -466,7 +483,9 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
         setText(mBinding.actor, R.string.detail_actor, Html.fromHtml(item.getVodActor()).toString());
         setText(mBinding.content, R.string.detail_content, Html.fromHtml(item.getVodContent()).toString());
         setText(mBinding.director, R.string.detail_director, Html.fromHtml(item.getVodDirector()).toString());
+        mCurrentDetailVod = item;
         mFlagAdapter.setItems(item.getVodFlags(), null);
+        if (mPlayerDrawerOpen && !mPlayerTabSources) renderPlayerDrawerContent();
         setPartAdapter(Part.get(item.getVodName()));
         mBinding.content.setMaxLines(getMaxLines());
         mBinding.video.requestFocus();
@@ -706,6 +725,9 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
                 Notify.show(keep != null ? R.string.keep_del : R.string.keep_add);
                 RefreshEvent.keep();
                 checkKeep();
+                if (mPlayerDrawerOpen) {
+                    mBinding.btnPlayerDrawerKeep.setText(keep != null ? "收藏" : "★ 已收藏");
+                }
             });
         });
     }
@@ -1266,6 +1288,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
         while (iterator.hasNext()) if (mismatch(iterator.next())) iterator.remove();
         mQuickAdapter.addAll(mQuickAdapter.size(), items);
         mBinding.quick.setVisibility(View.VISIBLE);
+        if (mPlayerDrawerOpen && mPlayerTabSources) renderPlayerDrawerSources();
         if (isInitAuto()) nextSite();
         if (items.isEmpty()) return;
         App.removeCallbacks(mR4);
@@ -1384,11 +1407,346 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (isFullscreen() && KeyUtil.isMenuKey(event)) onToggle();
+        if (event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (mPlayerDrawerOpen) {
+                    closePlayerDrawer();
+                } else {
+                    hideControl();
+                    hideCenter();
+                    openPlayerDrawer(false);
+                }
+            }
+            return true;
+        }
+        if (mPlayerDrawerOpen) {
+            return super.dispatchKeyEvent(event);
+        }
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
         if (isFullscreen() && isGone(mBinding.control.getRoot()) && mKeyDown.hasEvent(event)) return mKeyDown.onKeyDown(event);
         return super.dispatchKeyEvent(event);
+    }
+
+    // ==================== RIGHT 2-TAB PLAYER DRAWER (Menu Key) ====================
+
+    private void openPlayerDrawer(boolean openSourcesTab) {
+        mPlayerTabSources = openSourcesTab;
+        mPlayerDrawerOpen = true;
+        applyPlayerDrawerTheme();
+        mBinding.video.setFocusable(false);
+        mBinding.playerDrawerOverlay.setVisibility(View.VISIBLE);
+        mBinding.playerDrawerOverlay.setAlpha(0f);
+        mBinding.playerDrawerOverlay.animate().alpha(1f).setDuration(180).start();
+        if (openSourcesTab) ensureDrawerSourceSearchStarted();
+        renderPlayerDrawerContent();
+        mBinding.playerDrawerPanel.post(() -> {
+            float w = mBinding.playerDrawerPanel.getWidth();
+            if (w <= 0) w = ResUtil.dp2px(410);
+            mBinding.playerDrawerPanel.setTranslationX(w);
+            mBinding.playerDrawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(210)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                    .start();
+            if (mPlayerTabSources) mBinding.tabPlayerSources.requestFocus();
+            else mBinding.tabPlayerDetail.requestFocus();
+        });
+    }
+
+    private void closePlayerDrawer() {
+        if (!mPlayerDrawerOpen) return;
+        mPlayerDrawerOpen = false;
+        float w = mBinding.playerDrawerPanel.getWidth();
+        if (w <= 0) w = ResUtil.dp2px(410);
+        mBinding.playerDrawerPanel.animate()
+                .translationX(w)
+                .setDuration(160)
+                .start();
+        mBinding.playerDrawerOverlay.animate()
+                .alpha(0f)
+                .setDuration(160)
+                .withEndAction(() -> {
+                    mBinding.playerDrawerOverlay.setVisibility(View.GONE);
+                    mBinding.video.setFocusable(true);
+                    mBinding.video.requestFocus();
+                })
+                .start();
+    }
+
+    private void switchPlayerDrawerTab(boolean showSources) {
+        if (mPlayerTabSources == showSources) return;
+        mPlayerTabSources = showSources;
+        if (showSources) ensureDrawerSourceSearchStarted();
+        renderPlayerDrawerContent();
+    }
+
+    private void ensureDrawerSourceSearchStarted() {
+        String kw = mBinding.name.getText() != null ? mBinding.name.getText().toString().trim() : getName();
+        if (TextUtils.isEmpty(kw)) return;
+        if (mQuickAdapter.size() == 0 && !mDrawerSearching) {
+            mDrawerSearching = true;
+            // auto = false -> search all matching sites in background WITHOUT interrupting current playback!
+            initSearch(kw, false);
+        }
+    }
+
+    private void applyPlayerDrawerTheme() {
+        CinemaTheme.Palette p = CinemaTheme.current();
+        mBinding.playerDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        mBinding.tvPlayerDrawerTitle.setTextColor(p.text);
+        mBinding.tvPlayerDrawerMeta.setTextColor(p.textMuted);
+        mBinding.playerDrawerDivider.setBackgroundColor(p.hairline);
+        mBinding.tvPlayerDrawerHint.setTextColor(p.textDim);
+        mBinding.tabPlayerDetail.setBackground(CinemaTheme.drawerItemBg());
+        mBinding.tabPlayerDetail.setTextColor(CinemaTheme.tabTextColors());
+        mBinding.tabPlayerSources.setBackground(CinemaTheme.drawerItemBg());
+        mBinding.tabPlayerSources.setTextColor(CinemaTheme.tabTextColors());
+        mBinding.btnPlayerDrawerKeep.setBackground(CinemaTheme.secondaryBtnBg());
+        mBinding.btnPlayerDrawerKeep.setTextColor(CinemaTheme.pillTextColors());
+    }
+
+    private void renderPlayerDrawerContent() {
+        mBinding.tabPlayerDetail.setSelected(!mPlayerTabSources);
+        mBinding.tabPlayerSources.setSelected(mPlayerTabSources);
+
+        String title = mBinding.name.getText() != null && mBinding.name.getText().length() > 0
+                ? mBinding.name.getText().toString() : getName();
+        mBinding.tvPlayerDrawerTitle.setText(title);
+
+        List<String> meta = new ArrayList<>();
+        if (mCurrentDetailVod != null) {
+            if (!TextUtils.isEmpty(mCurrentDetailVod.getVodYear())) meta.add(mCurrentDetailVod.getVodYear());
+            if (!TextUtils.isEmpty(mCurrentDetailVod.getVodArea())) meta.add(mCurrentDetailVod.getVodArea());
+            if (!TextUtils.isEmpty(mCurrentDetailVod.getVodDirector())) meta.add("导演：" + mCurrentDetailVod.getVodDirector());
+        }
+        String siteName = getSite() != null ? DisplayTextCleaner.cleanName(getSite().getName()) : "";
+        if (!TextUtils.isEmpty(siteName)) meta.add("来源：" + siteName);
+        mBinding.tvPlayerDrawerMeta.setText(meta.isEmpty() ? "正在播放" : TextUtils.join(" · ", meta));
+
+        App.execute(() -> {
+            boolean kept = Keep.find(getHistoryKey()) != null;
+            App.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                mBinding.btnPlayerDrawerKeep.setText(kept ? "★ 已收藏" : "收藏");
+            });
+        });
+
+        if (mPlayerTabSources) {
+            renderPlayerDrawerSources();
+        } else {
+            renderPlayerDrawerDetail();
+        }
+    }
+
+    private void renderPlayerDrawerDetail() {
+        mBinding.playerDrawerList.removeAllViews();
+        CinemaTheme.Palette p = CinemaTheme.current();
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
+
+        String synopsis = mCurrentDetailVod != null ? DisplayTextCleaner.cleanHtml(mCurrentDetailVod.getVodContent()) : "";
+        if (!TextUtils.isEmpty(synopsis)) {
+            addPlayerSectionHeader("影片简介", p, tf);
+            android.widget.TextView tvSyn = new android.widget.TextView(this);
+            tvSyn.setText(synopsis);
+            tvSyn.setTypeface(tf);
+            tvSyn.setTextColor(p.textMuted);
+            tvSyn.setTextSize(12);
+            tvSyn.setMaxLines(4);
+            tvSyn.setEllipsize(TextUtils.TruncateAt.END);
+            tvSyn.setLineSpacing(ResUtil.dp2px(3), 1f);
+            android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
+            sbg.setColor(p.surface);
+            sbg.setCornerRadius(ResUtil.dp2px(10));
+            tvSyn.setBackground(sbg);
+            tvSyn.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(9), ResUtil.dp2px(12), ResUtil.dp2px(9));
+            android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.bottomMargin = ResUtil.dp2px(12);
+            mBinding.playerDrawerList.addView(tvSyn, slp);
+        }
+
+        if (mFlagAdapter != null && mFlagAdapter.size() > 0) {
+            addPlayerSectionHeader("网盘 / 线路选择（共 " + mFlagAdapter.size() + " 条）", p, tf);
+            for (int i = 0; i < mFlagAdapter.size(); i++) {
+                Flag flag = (Flag) mFlagAdapter.get(i);
+                boolean active = flag.isActivated();
+                android.widget.TextView row = buildPlayerDrawerRow(
+                        DisplayTextCleaner.cleanName(flag.getShow()),
+                        active ? "当前线路" : "",
+                        active, tf);
+                row.setOnClickListener(v -> {
+                    setFlagActivated(flag);
+                    renderPlayerDrawerDetail();
+                });
+                mBinding.playerDrawerList.addView(row);
+            }
+        }
+
+        if (mEpisodeAdapter != null && mEpisodeAdapter.size() > 0) {
+            addPlayerSectionHeader("选集 / 清晰度版本（共 " + mEpisodeAdapter.size() + " 项）", p, tf);
+            for (int i = 0; i < mEpisodeAdapter.size(); i++) {
+                Episode ep = (Episode) mEpisodeAdapter.get(i);
+                boolean active = ep.isActivated();
+                android.widget.TextView row = buildPlayerDrawerRow(
+                        ep.getName(),
+                        active ? "播放中" : "",
+                        active, tf);
+                row.setMaxLines(2);
+                row.setSingleLine(false);
+                row.setOnClickListener(v -> {
+                    closePlayerDrawer();
+                    setEpisodeActivated(ep);
+                });
+                mBinding.playerDrawerList.addView(row);
+            }
+        }
+    }
+
+    private void renderPlayerDrawerSources() {
+        mBinding.playerDrawerList.removeAllViews();
+        CinemaTheme.Palette p = CinemaTheme.current();
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
+
+        android.widget.TextView status = new android.widget.TextView(this);
+        int found = mQuickAdapter != null ? mQuickAdapter.size() : 0;
+        status.setText(found > 0
+                ? ("已找到 " + found + " 个可用片源（选中按确认后才切换）")
+                : "正在全网并发搜索可用片源，当前播放不会中断...");
+        status.setTypeface(tf);
+        status.setTextColor(p.accent);
+        status.setTextSize(12);
+        status.setPadding(ResUtil.dp2px(4), 0, ResUtil.dp2px(4), ResUtil.dp2px(8));
+        mBinding.playerDrawerList.addView(status);
+
+        String curSiteName = getSite() != null ? DisplayTextCleaner.cleanName(getSite().getName()) : "当前站点";
+        mBinding.playerDrawerList.addView(buildPlayerSourceCard(
+                curSiteName,
+                "当前正在播放",
+                "当前播",
+                true, tf, this::closePlayerDrawer));
+
+        if (mQuickAdapter != null) {
+            for (int i = 0; i < mQuickAdapter.size(); i++) {
+                Object obj = mQuickAdapter.get(i);
+                if (!(obj instanceof Vod)) continue;
+                Vod cand = (Vod) obj;
+                String sName = DisplayTextCleaner.cleanName(cand.getSiteName());
+                String remark = DisplayTextCleaner.cleanRemarks(cand.getVodRemarks());
+                String sub = TextUtils.isEmpty(remark) ? cand.getVodName() : (cand.getVodName() + " · " + remark);
+                mBinding.playerDrawerList.addView(buildPlayerSourceCard(
+                        TextUtils.isEmpty(sName) ? "可用片源" : sName,
+                        sub,
+                        TextUtils.isEmpty(remark) ? "可切换" : remark,
+                        false, tf, () -> {
+                            closePlayerDrawer();
+                            mDrawerSearching = false;
+                            Notify.show("正在切换片源：" + sName);
+                            setSearch(cand);
+                        }));
+            }
+        }
+    }
+
+    private void addPlayerSectionHeader(String text, CinemaTheme.Palette p, android.graphics.Typeface tf) {
+        android.widget.TextView hdr = new android.widget.TextView(this);
+        hdr.setText(text);
+        hdr.setTypeface(tf, android.graphics.Typeface.BOLD);
+        hdr.setTextColor(p.textDim);
+        hdr.setTextSize(12);
+        hdr.setIncludeFontPadding(false);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = ResUtil.dp2px(4);
+        lp.bottomMargin = ResUtil.dp2px(6);
+        mBinding.playerDrawerList.addView(hdr, lp);
+    }
+
+    private android.widget.TextView buildPlayerDrawerRow(String mainText, String tagText, boolean selected, android.graphics.Typeface tf) {
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(TextUtils.isEmpty(tagText) ? mainText : (mainText + "   [" + tagText + "]"));
+        tv.setTypeface(tf, selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        tv.setTextSize(13);
+        tv.setIncludeFontPadding(false);
+        tv.setFocusable(true);
+        tv.setClickable(true);
+        tv.setSelected(selected);
+        tv.setBackground(CinemaTheme.drawerItemBg());
+        tv.setTextColor(CinemaTheme.pillTextColors());
+        int padH = ResUtil.dp2px(12);
+        int padV = ResUtil.dp2px(10);
+        tv.setPadding(padH, padV, padH, padV);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ResUtil.dp2px(6);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    private View buildPlayerSourceCard(String siteName, String subText, String badgeText, boolean current, android.graphics.Typeface tf, Runnable onClick) {
+        android.widget.LinearLayout card = new android.widget.LinearLayout(this);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setSelected(current);
+        card.setBackground(CinemaTheme.drawerItemBg());
+        int padH = ResUtil.dp2px(12);
+        int padV = ResUtil.dp2px(10);
+        card.setPadding(padH, padV, padH, padV);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ResUtil.dp2px(6);
+        card.setLayoutParams(lp);
+
+        android.widget.LinearLayout top = new android.widget.LinearLayout(this);
+        top.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.setDuplicateParentStateEnabled(true);
+
+        android.widget.TextView tvName = new android.widget.TextView(this);
+        tvName.setText(siteName);
+        tvName.setTypeface(tf, android.graphics.Typeface.BOLD);
+        tvName.setTextSize(14);
+        tvName.setIncludeFontPadding(false);
+        tvName.setSingleLine(true);
+        tvName.setEllipsize(TextUtils.TruncateAt.END);
+        tvName.setDuplicateParentStateEnabled(true);
+        tvName.setTextColor(CinemaTheme.pillTextColors());
+        top.addView(tvName, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (!TextUtils.isEmpty(badgeText)) {
+            android.widget.TextView tvBadge = new android.widget.TextView(this);
+            tvBadge.setText(badgeText);
+            tvBadge.setTypeface(tf);
+            tvBadge.setTextSize(10);
+            tvBadge.setIncludeFontPadding(false);
+            tvBadge.setDuplicateParentStateEnabled(true);
+            tvBadge.setTextColor(CinemaTheme.pillSubTextColors());
+            android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.setMarginStart(ResUtil.dp2px(8));
+            top.addView(tvBadge, blp);
+        }
+        card.addView(top);
+
+        if (!TextUtils.isEmpty(subText)) {
+            android.widget.TextView tvSub = new android.widget.TextView(this);
+            tvSub.setText(subText);
+            tvSub.setTypeface(tf);
+            tvSub.setTextSize(12);
+            tvSub.setIncludeFontPadding(false);
+            tvSub.setSingleLine(true);
+            tvSub.setEllipsize(TextUtils.TruncateAt.END);
+            tvSub.setDuplicateParentStateEnabled(true);
+            tvSub.setTextColor(CinemaTheme.pillSubTextColors());
+            android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.topMargin = ResUtil.dp2px(4);
+            card.addView(tvSub, slp);
+        }
+
+        card.setOnClickListener(v -> onClick.run());
+        return card;
     }
 
     @Override
@@ -1493,15 +1851,49 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
 
     @Override
     public void onBackPressed() {
-        if (isVisible(mBinding.control.getRoot())) {
+        if (mPlayerDrawerOpen) {
+            closePlayerDrawer();
+        } else if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (isVisible(mBinding.widget.center)) {
             hideCenter();
-        } else if (isFullscreen()) {
-            exitFullscreen();
         } else {
+            showExitWatchDialog();
+        }
+    }
+
+    private void showExitWatchDialog() {
+        if (mExitDialogShowing) return;
+        mExitDialogShowing = true;
+        final boolean wasPlaying = mPlayers != null && mPlayers.isPlaying();
+        onPaused();
+        androidx.appcompat.app.AlertDialog dialog = ObsidianDialog.show(
+                this,
+                "退出观看？",
+                "影片已暂停，当前播放进度已自动保存。",
+                null,
+                "退出播放",
+                () -> {
+                    mExitDialogShowing = false;
+                    stopSearch();
+                    finish();
+                },
+                "继续观看",
+                () -> {
+                    mExitDialogShowing = false;
+                    if (wasPlaying) onPlay();
+                },
+                true
+        );
+        if (dialog != null) {
+            dialog.setOnCancelListener(d -> {
+                mExitDialogShowing = false;
+                if (wasPlaying) onPlay();
+            });
+        } else {
+            mExitDialogShowing = false;
             stopSearch();
-            super.onBackPressed();
+            finish();
         }
     }
 
