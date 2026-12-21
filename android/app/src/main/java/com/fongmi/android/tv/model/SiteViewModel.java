@@ -286,6 +286,8 @@ public class SiteViewModel extends ViewModel {
                     result.postValue(Result.error("加载超时，请重试"));
                 } else {
                     Logger.e("Error", e);
+                    com.fongmi.android.tv.utils.CrashLogManager.recordException(App.get(), "SiteViewModel", e);
+                    com.fongmi.android.tv.utils.DiagLogUploader.trace("SiteViewModel error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
                     result.postValue(Result.error(e.getMessage() == null ? "加载失败，请重试" : e.getMessage()));
                 }
             }

@@ -232,11 +232,17 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     }
 
     private Flag getFlag() {
-        return (Flag) mFlagAdapter.get(getFlagPosition());
+        if (mFlagAdapter == null || mFlagAdapter.size() == 0) return null;
+        int pos = getFlagPosition();
+        if (pos < 0 || pos >= mFlagAdapter.size()) return null;
+        return (Flag) mFlagAdapter.get(pos);
     }
 
     private Episode getEpisode() {
-        return (Episode) mEpisodeAdapter.get(getEpisodePosition());
+        if (mEpisodeAdapter == null || mEpisodeAdapter.size() == 0) return null;
+        int pos = getEpisodePosition();
+        if (pos < 0 || pos >= mEpisodeAdapter.size()) return null;
+        return (Episode) mEpisodeAdapter.get(pos);
     }
 
     private int getFlagPosition() {
@@ -446,11 +452,22 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     }
 
     private void setDetail(Result result) {
-        if (result.getList().isEmpty()) setEmpty(result.hasMsg());
-        else setDetail(result.getList().get(0));
-        // 只在有错误或重要消息时显示提示
-        if (result.hasMsg() && result.getList().isEmpty()) {
-            Notify.show(result.getMsg());
+        if (result == null || result.getList().isEmpty()) {
+            String msg = result != null ? result.getMsg() : "";
+            if (!TextUtils.isEmpty(msg)) {
+                com.fongmi.android.tv.utils.DiagLogUploader.trace("VideoActivity.setDetail error: " + msg);
+                // If spider threw a Java exception (e.g. IndexOutOfBoundsException), don't exit — auto-search other working sources!
+                boolean isJavaErr = msg.contains("Exception") || msg.contains("Index:") || msg.contains("Size:");
+                if (isJavaErr) {
+                    Notify.show("当前源解析异常，正在自动切换其他可用片源...");
+                    setEmpty(false);
+                    return;
+                }
+                Notify.show(msg);
+            }
+            setEmpty(result != null && result.hasMsg());
+        } else {
+            setDetail(result.getList().get(0));
         }
     }
 
@@ -553,18 +570,26 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     }
 
     private void setPlayer(Result result) {
-        result.getUrl().set(mQualityAdapter.getPosition());
-        if (!result.getDesc().isEmpty()) setText(mBinding.content, R.string.detail_content, Html.fromHtml(result.getDesc()).toString());
-        setUseParse(VodConfig.hasParse() && ((result.getPlayUrl().isEmpty() && VodConfig.get().getFlags().contains(result.getFlag())) || result.getJx() == 1));
-        if (result.getUrl().isEmpty() && !result.hasMsg() && result.getParse() != 1 && result.getJx() != 1) {
+        try {
+            if (result == null) return;
+            result.getUrl().set(mQualityAdapter.getPosition());
+            if (!result.getDesc().isEmpty()) setText(mBinding.content, R.string.detail_content, Html.fromHtml(result.getDesc()).toString());
+            setUseParse(VodConfig.hasParse() && ((result.getPlayUrl().isEmpty() && VodConfig.get().getFlags().contains(result.getFlag())) || result.getJx() == 1));
+            if (result.getUrl().isEmpty() && !result.hasMsg() && result.getParse() != 1 && result.getJx() != 1) {
+                hideProgress();
+                showError(getString(R.string.error_play_url));
+                return;
+            }
+            mPlayers.start(result, isUseParse(), getSite().isChangeable() ? getSite().getTimeout() : -1);
+            mBinding.control.parse.setVisibility(isUseParse() ? View.VISIBLE : View.GONE);
+            setQualityVisible(result.getUrl().isMulti());
+            mQualityAdapter.addAll(result);
+        } catch (Throwable e) {
+            com.fongmi.android.tv.utils.CrashLogManager.recordException(this, "VideoActivity.setPlayer", e);
+            com.fongmi.android.tv.utils.DiagLogUploader.uploadAsync("play_error", false, null);
             hideProgress();
-            showError(getString(R.string.error_play_url));
-            return;
+            showError("播放地址解析失败，按菜单键可切换其他片源");
         }
-        mPlayers.start(result, isUseParse(), getSite().isChangeable() ? getSite().getTimeout() : -1);
-        mBinding.control.parse.setVisibility(isUseParse() ? View.VISIBLE : View.GONE);
-        setQualityVisible(result.getUrl().isMulti());
-        mQualityAdapter.addAll(result);
     }
 
     private void setFlagActivated(Flag item) {
@@ -692,7 +717,9 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
         mBinding.video.requestFocus();
         mBinding.video.setForeground(null);
         mBinding.video.setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
-        mBinding.flag.setSelectedPosition(getFlagPosition());
+        if (mFlagAdapter != null && mFlagAdapter.size() > 0) {
+            mBinding.flag.setSelectedPosition(getFlagPosition());
+        }
         mPlayers.setDanmakuSize(1.2f);
         mKeyDown.setFull(true);
         setFullscreen(true);
