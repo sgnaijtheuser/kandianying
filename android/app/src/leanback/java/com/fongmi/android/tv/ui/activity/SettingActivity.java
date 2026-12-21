@@ -396,9 +396,14 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
                     "直接在电视上用网盘 App 扫码登录，登录后自动共享给其他片源",
                     () -> {
                         if (holder[0] != null) holder[0].dismiss();
+                        Site prev = VodConfig.get().getHome();
+                        if (prev != null && !TextUtils.isEmpty(prev.getKey()) && !prev.getKey().equals(finalScanSite.getKey())) {
+                            HomeActivity.sReturnSiteKey = prev.getKey();
+                        }
                         VodConfig.get().setHome(finalScanSite);
+                        RefreshEvent.config();
                         RefreshEvent.video();
-                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(finalScanSite.getName()) + "」，扫码登录即可");
+                        Notify.show("已进入「" + DisplayTextCleaner.cleanName(finalScanSite.getName()) + "」，扫码后按返回键即可回到影片主页");
                         finish();
                     });
             container.addView(opt2);

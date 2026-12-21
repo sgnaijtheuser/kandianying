@@ -90,6 +90,8 @@ public final class ObsidianDialog {
         AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
                 .setView(root)
                 .create();
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
 
         if (!TextUtils.isEmpty(positiveText) || !TextUtils.isEmpty(negativeText)) {
             LinearLayout btnBar = new LinearLayout(ctx);
@@ -128,7 +130,7 @@ public final class ObsidianDialog {
             final View focusTarget = focusPositiveByDefault
                     ? (posBtn != null ? posBtn : negBtn)
                     : (negBtn != null ? negBtn : posBtn);
-            if (focusTarget != null && customBody == null) {
+            if (focusTarget != null && (customBody == null || !hasFocusableChild(customBody))) {
                 focusTarget.post(focusTarget::requestFocus);
             }
         }
@@ -143,10 +145,23 @@ public final class ObsidianDialog {
         return dialog;
     }
 
+    private static boolean hasFocusableChild(View view) {
+        if (view == null) return false;
+        if (view.isFocusable()) return true;
+        if (view instanceof ViewGroup) {
+            ViewGroup vg = (ViewGroup) view;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                if (hasFocusableChild(vg.getChildAt(i))) return true;
+            }
+        }
+        return false;
+    }
+
     public static TextView buildPillButton(Context ctx, Typeface tf, String text) {
         TextView btn = new TextView(ctx);
         btn.setText(text);
         btn.setTypeface(tf, Typeface.BOLD);
+        btn.setIncludeFontPadding(false);
         btn.setTextSize(14);
         btn.setGravity(Gravity.CENTER);
         btn.setFocusable(true);

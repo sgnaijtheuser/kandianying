@@ -20,7 +20,7 @@
         <LinearLayout
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="24dp"
@@ -30,14 +30,14 @@
             <LinearLayout
                 android:id="@+id/btnSourceDrawer"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="36dp"
                 android:background="@drawable/bg_ghost_btn"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
+                android:paddingStart="11dp"
+                android:paddingEnd="11dp">
 
                 <ImageView
                     android:layout_width="17dp"
@@ -50,14 +50,16 @@
                     android:id="@+id/tvCurrentSource"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="9dp"
+                    android:layout_marginStart="8dp"
                     android:duplicateParentState="true"
                     android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
                     android:maxWidth="300dp"
                     android:maxLines="1"
                     android:text="选择片源"
                     android:textColor="@color/color_pill_text"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageView
@@ -84,7 +86,7 @@
                 <LinearLayout
                     android:id="@+id/btnNavSearch"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:background="@drawable/bg_ghost_btn"
                     android:clickable="true"
                     android:focusable="true"
@@ -105,6 +107,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:duplicateParentState="true"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
                         android:text="搜索"
                         android:textColor="@color/color_pill_text"
                         android:textSize="14sp" />
@@ -113,7 +117,7 @@
                 <LinearLayout
                     android:id="@+id/btnNavLive"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="4dp"
                     android:background="@drawable/bg_ghost_btn"
                     android:clickable="true"
@@ -135,6 +139,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:duplicateParentState="true"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
                         android:text="直播"
                         android:textColor="@color/color_pill_text"
                         android:textSize="14sp" />
@@ -143,7 +149,7 @@
                 <LinearLayout
                     android:id="@+id/btnNavHistory"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="4dp"
                     android:background="@drawable/bg_ghost_btn"
                     android:clickable="true"
@@ -165,6 +171,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:duplicateParentState="true"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
                         android:text="历史"
                         android:textColor="@color/color_pill_text"
                         android:textSize="14sp" />
@@ -173,7 +181,7 @@
                 <LinearLayout
                     android:id="@+id/btnNavKeep"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="4dp"
                     android:background="@drawable/bg_ghost_btn"
                     android:clickable="true"
@@ -195,6 +203,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:duplicateParentState="true"
+                        android:gravity="center_vertical"
+                        android:includeFontPadding="false"
                         android:text="收藏"
                         android:textColor="@color/color_pill_text"
                         android:textSize="14sp" />
@@ -202,8 +212,8 @@
 
                 <FrameLayout
                     android:id="@+id/btnNavSetting"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="4dp"
                     android:background="@drawable/bg_ghost_btn"
                     android:clickable="true"
@@ -223,6 +233,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
                     android:textColor="#FF63636B"
                     android:textSize="14sp"
                     tools:text="16:25" />
@@ -235,11 +247,11 @@
             android:layout_height="1dp"
             android:background="#12FFFFFF" />
 
-        <!-- Editorial Borderless Category Underline Tabs -->
+        <!-- Editorial Borderless Category Tabs -->
         <HorizontalScrollView
             android:id="@+id/categoryScroll"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="46dp"
             android:clipToPadding="false"
             android:paddingStart="24dp"
             android:paddingEnd="24dp"

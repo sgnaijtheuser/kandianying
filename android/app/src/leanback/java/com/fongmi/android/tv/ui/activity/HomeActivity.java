@@ -94,6 +94,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private static final Pattern PERCENT_PATTERN = Pattern.compile("(\\d{1,3})%");
     private static final String TYPE_HISTORY = "__HISTORY__";
+    public static volatile String sReturnSiteKey = "";
 
     private ActivityHomeBinding mBinding;
     private ArrayObjectAdapter mHistoryAdapter;
@@ -803,23 +804,18 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     Notify.show("已设为默认源：" + DisplayTextCleaner.cleanName(cfg.getDesc()));
                     AutoSourceManager.resetFailoverCounter();
                     renderLeftDrawerContent();
-                    initConfig();
+                    switchToNode(cfg);
                 });
             }
         }));
         card.addView(pinBtn);
 
-        // Click node card -> clear old empty-site marks on refresh, switch node & show its sites!
-        card.setOnClickListener(v -> App.execute(() -> {
-            DisplayTextCleaner.clearDeadSites(cfg.getUrl());
-            cfg.update();
-            App.post(() -> {
-                AutoSourceManager.resetFailoverCounter();
-                mLeftTabSites = true;
-                closeLeftDrawer();
-                initConfig();
-            });
-        }));
+        // Click node card -> immediately update top bar & load the exact chosen Config directly!
+        card.setOnClickListener(v -> {
+            mLeftTabSites = true;
+            closeLeftDrawer();
+            switchToNode(cfg);
+        });
 
         // Long press on TV remote -> pin as default!
         card.setOnLongClickListener(v -> {
@@ -1399,6 +1395,33 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mHistoryAdapter = new ArrayObjectAdapter(mPresenter = new HistoryPresenter(this));
     }
 
+    private void switchToNode(Config cfg) {
+        if (cfg == null || cfg.isEmpty()) return;
+        String cleanNode = cleanNodeLabel(cfg.getDesc());
+        mBinding.tvCurrentSource.setText(TextUtils.isEmpty(cleanNode) ? "切换片源中..." : (cleanNode + " · 加载中..."));
+        mHomeTypes.clear();
+        mBinding.categoryContainer.removeAllViews();
+        mAdapter.clear();
+        mAdapter.add("progress");
+        setLoading(true);
+        AutoSourceManager.resetFailoverCounter();
+        App.execute(() -> {
+            DisplayTextCleaner.clearDeadSites(cfg.getUrl());
+            cfg.update();
+            App.post(() -> VodConfig.load(cfg, getCallback()));
+        });
+    }
+
+    private String cleanNodeLabel(String raw) {
+        if (TextUtils.isEmpty(raw)) return "";
+        return DisplayTextCleaner.cleanName(
+                raw.replace("[海外直连]", "")
+                        .replace("[仅国内]", "")
+                        .replaceAll("\\s*[·•]?\\s*\\d+站", "")
+                        .replaceAll("\\(\\d+ms\\)", "")
+                        .trim());
+    }
+
     private void initConfig() {
         if (isLoading()) return;
         setLoading(true);
@@ -1432,6 +1455,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 mEmptySiteRetries = 0;
                 AutoSourceManager.resetFailoverCounter();
                 mBinding.progressLayout.showContent();
+                updateTopSourcePill();
                 checkAction(getIntent());
                 getHistory();
                 getVideo();
@@ -1442,6 +1466,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             public void error(String msg) {
                 if (AutoSourceManager.tryFailover(this)) return;
                 mBinding.progressLayout.showContent();
+                updateTopSourcePill();
                 mResult = Result.empty();
                 Notify.show(msg);
                 setFocus();
@@ -1483,14 +1508,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void updateTopSourcePill() {
-        String siteName = DisplayTextCleaner.cleanName(getHome().getName());
-        String nodeName = DisplayTextCleaner.cleanName(
-                VodConfig.getDesc().replace("[海外直连]", "").replace("[仅国内]", "").replaceAll("\\(\\d+ms\\)", "").trim());
+        String siteName = getHome() != null ? DisplayTextCleaner.cleanName(getHome().getName()) : "";
+        String nodeName = cleanNodeLabel(VodConfig.getDesc());
         String label;
         if (!TextUtils.isEmpty(nodeName) && !TextUtils.isEmpty(siteName)) {
             label = nodeName + " · " + siteName;
         } else if (!TextUtils.isEmpty(siteName)) {
             label = siteName;
+        } else if (!TextUtils.isEmpty(nodeName)) {
+            label = nodeName;
         } else {
             label = "选择片源";
         }
@@ -1601,35 +1627,37 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void updateCategoryTabSelection() {
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
         for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
             View tab = mBinding.categoryContainer.getChildAt(i);
             boolean active = mSelectedTypeId.equals(tab.getTag());
             tab.setSelected(active);
             if (tab instanceof TextView) {
                 TextView tv = (TextView) tab;
-                tv.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                tv.setTypeface(tf, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             }
         }
     }
 
     private void addCategoryTab(String label, String typeId) {
         boolean active = typeId.equals(mSelectedTypeId);
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
         TextView tab = new TextView(this);
         tab.setTag(typeId);
         tab.setText(label);
         tab.setTextSize(14);
+        tab.setIncludeFontPadding(false);
         tab.setGravity(Gravity.CENTER);
         tab.setFocusable(true);
         tab.setClickable(true);
         tab.setSelected(active);
         tab.setBackground(CinemaTheme.ghostBtnBg());
         tab.setTextColor(CinemaTheme.tabTextColors());
-        tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        int padH = ResUtil.dp2px(13);
-        int padV = ResUtil.dp2px(5);
-        tab.setPadding(padH, padV, padH, padV);
+        tab.setTypeface(tf, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        int padH = ResUtil.dp2px(14);
+        tab.setPadding(padH, 0, padH, 0);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(32));
+                LinearLayout.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(34));
         tlp.setMarginEnd(ResUtil.dp2px(6));
         tab.setLayoutParams(tlp);
 
@@ -1935,9 +1963,42 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     public void setSite(Site item) {
+        Site prev = getHome();
+        if (isConfigOrQrSite(item) && prev != null && !isConfigOrQrSite(prev) && !TextUtils.isEmpty(prev.getKey())) {
+            sReturnSiteKey = prev.getKey();
+        }
         VodConfig.get().setHome(item);
+        updateTopSourcePill();
         mHomeTypes.clear();
         getVideo();
+    }
+
+    private boolean returnFromQrSiteIfNeeded() {
+        Site cur = getHome();
+        if (!isConfigOrQrSite(cur)) return false;
+        Site target = null;
+        if (!TextUtils.isEmpty(sReturnSiteKey) && VodConfig.get().hasSite(sReturnSiteKey)) {
+            Site candidate = VodConfig.get().getSite(sReturnSiteKey);
+            if (candidate != null && !isConfigOrQrSite(candidate)) target = candidate;
+        }
+        sReturnSiteKey = "";
+        if (target == null) {
+            List<Site> sites = VodConfig.get().getSites();
+            if (sites != null) {
+                for (Site s : sites) {
+                    if (s != null && !isConfigOrQrSite(s) && !DisplayTextCleaner.isJunkSite(s)) {
+                        target = s;
+                        break;
+                    }
+                }
+            }
+        }
+        if (target != null) {
+            setSite(target);
+            Notify.show("已返回影片主页：" + DisplayTextCleaner.cleanName(target.getName()));
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -1982,6 +2043,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             mBinding.progressLayout.showContent();
         } else if (mPresenter.isDelete()) {
             setHistoryDelete(false);
+        } else if (returnFromQrSiteIfNeeded()) {
+            // Seamlessly returned from QR/Netdisk config site back to the movie poster wall!
         } else if (mBinding.recycler.getLayoutManager() instanceof LinearLayoutManager && ((LinearLayoutManager) mBinding.recycler.getLayoutManager()).findFirstVisibleItemPosition() > 0) {
             mBinding.recycler.smoothScrollToPosition(0);
         } else {
