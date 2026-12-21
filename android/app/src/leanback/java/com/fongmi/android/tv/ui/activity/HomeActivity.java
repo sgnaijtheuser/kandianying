@@ -64,6 +64,7 @@ import com.fongmi.android.tv.ui.presenter.HistoryPresenter;
 import com.fongmi.android.tv.ui.presenter.ProgressPresenter;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
 import com.fongmi.android.tv.utils.AutoSourceManager;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
@@ -110,6 +111,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private Clock mClock;
     private Runnable mPendingTabSwitch;
     private int mOverlaySweepCount = 0;
+    private int mAppliedThemeId = -1;
 
     // Drawer states & remote focus restoration
     private boolean mLeftDrawerOpen = false;
@@ -145,6 +147,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         Server.get().start();
         App.execute(CloudDriveManager::syncAllToFiles);
         setupSpinnerAnim();
+        applyCurrentTheme();
         installSpiderOverlayInterceptor();
         setRecyclerView();
         setViewModel();
@@ -196,6 +199,68 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 }
             }
         });
+    }
+
+    // ==================== LIVE 5-THEME CINEMA ENGINE ====================
+
+    private void applyCurrentTheme() {
+        mAppliedThemeId = CinemaTheme.getThemeId();
+        CinemaTheme.Palette p = CinemaTheme.current();
+
+        mBinding.homeRoot.setBackground(CinemaTheme.canvasBg());
+        if (getWindow() != null) getWindow().setBackgroundDrawable(CinemaTheme.canvasBg());
+
+        // Top Bar
+        CinemaTheme.styleButtonOrNav(mBinding.btnSourceDrawer, false);
+        CinemaTheme.styleButtonOrNav(mBinding.btnNavSearch, false);
+        CinemaTheme.styleButtonOrNav(mBinding.btnNavLive, false);
+        CinemaTheme.styleButtonOrNav(mBinding.btnNavHistory, false);
+        CinemaTheme.styleButtonOrNav(mBinding.btnNavKeep, false);
+        CinemaTheme.styleButtonOrNav(mBinding.btnNavSetting, false);
+        mBinding.clock.setTextColor(p.textDim);
+        mBinding.categoryDivider.setBackgroundColor(p.hairline);
+
+        // Left Source & Node Drawer
+        mBinding.leftDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        mBinding.tvLeftDrawerSub.setTextColor(p.textMuted);
+        mBinding.tvLeftDrawerUpdated.setTextColor(p.textDim);
+        mBinding.tabDrawerNodes.setBackground(CinemaTheme.drawerItemBg());
+        mBinding.tabDrawerNodes.setTextColor(CinemaTheme.tabTextColors());
+        mBinding.tabDrawerSites.setBackground(CinemaTheme.drawerItemBg());
+        mBinding.tabDrawerSites.setTextColor(CinemaTheme.tabTextColors());
+        CinemaTheme.styleButtonOrNav(mBinding.btnDrawerSync, true);
+        CinemaTheme.styleButtonOrNav(mBinding.btnDrawerAutoBest, true);
+
+        // Right Film Sheet Drawer
+        mBinding.rightDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        mBinding.detailFade.setBackground(CinemaTheme.detailFadeBg());
+        mBinding.detailTitle.setTextColor(p.text);
+        mBinding.detailMeta.setTextColor(p.textMuted);
+        mBinding.detailBadge.setTextColor(p.accent);
+        mBinding.detailSiteBadge.setTextColor(p.textDim);
+        mBinding.detailDirector.setTextColor(p.textMuted);
+        mBinding.detailActors.setTextColor(p.textMuted);
+        mBinding.detailSynopsis.setTextColor(p.text);
+        CinemaTheme.styleButtonOrNav(mBinding.btnDetailPlay, true);
+        CinemaTheme.styleButtonOrNav(mBinding.btnDetailKeep, true);
+
+        // Right Watch History Drawer
+        mBinding.historyDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        CinemaTheme.styleButtonOrNav(mBinding.btnClearAllHistory, false);
+
+        // Re-theme existing category tabs in place without losing focus
+        for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
+            View tab = mBinding.categoryContainer.getChildAt(i);
+            tab.setBackground(CinemaTheme.ghostBtnBg());
+            if (tab instanceof TextView) {
+                ((TextView) tab).setTextColor(CinemaTheme.tabTextColors());
+            }
+        }
+
+        // Re-bind poster cards so focus ring & score accent update immediately
+        if (mAdapter != null && mAdapter.size() > 0) {
+            mAdapter.notifyArrayItemRangeChanged(0, mAdapter.size());
+        }
     }
 
     // ==================== TINY BACKGROUND STATUS PILL & SPIDER OVERLAY INTERCEPTOR ====================
@@ -261,15 +326,55 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void scheduleOverlaySweep() {
-        if (mOverlaySweepCount >= 40) return;
+        if (mOverlaySweepCount >= 80) return;
         mOverlaySweepCount++;
         App.post(() -> {
             if (isFinishing() || isDestroyed()) return;
             sweepGroupForInjectedOverlays(getWindow() != null ? getWindow().getDecorView() : null);
             View content = getWindow() != null ? getWindow().getDecorView().findViewById(android.R.id.content) : null;
             sweepGroupForInjectedOverlays(content);
+            sweepWindowManagerOverlays();
             scheduleOverlaySweep();
-        }, 700);
+        }, 550);
+    }
+
+    /**
+     * Also catch separate floating top windows (PopupWindow / Dialog / WindowManager.addView)
+     * created by third-party Go spider jars (e.g. "正在下载 Go 多线程 50%").
+     * Strictly checks explicit Go/download banner text so normal user dialogs & QR popups are NEVER touched.
+     */
+    private void sweepWindowManagerOverlays() {
+        try {
+            java.lang.Class<?> wmgClass = java.lang.Class.forName("android.view.WindowManagerGlobal");
+            Object wmg = wmgClass.getMethod("getInstance").invoke(null);
+            java.lang.reflect.Field viewsField = wmgClass.getDeclaredField("mViews");
+            viewsField.setAccessible(true);
+            Object viewsObj = viewsField.get(wmg);
+            if (!(viewsObj instanceof List)) return;
+            View ownDecor = getWindow() != null ? getWindow().getDecorView() : null;
+            List<?> views = new ArrayList<>((List<?>) viewsObj);
+            boolean anyFound = false;
+            for (Object obj : views) {
+                if (!(obj instanceof View)) continue;
+                View winRoot = (View) obj;
+                if (winRoot == ownDecor || isOwnAppView(winRoot)) continue;
+                String summary = extractOverlayDownloadText(winRoot);
+                if (summary != null) {
+                    anyFound = true;
+                    winRoot.setTag(R.id.bgStatusPill, Boolean.TRUE);
+                    winRoot.setAlpha(0f);
+                    winRoot.setVisibility(View.GONE);
+                    showBgStatus(summary);
+                }
+            }
+            if (!anyFound && mBinding.bgStatusPill.getVisibility() == View.VISIBLE) {
+                CharSequence cur = mBinding.bgStatusText.getText();
+                if (cur != null && cur.toString().startsWith("正在初始化")) {
+                    hideBgStatus();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void sweepGroupForInjectedOverlays(View root) {
@@ -487,7 +592,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             row.setFocusable(true);
             row.setClickable(true);
             row.setSelected(selected);
-            row.setBackgroundResource(R.drawable.bg_drawer_item);
+            row.setBackground(CinemaTheme.drawerItemBg());
             int padH = ResUtil.dp2px(12);
             int padV = ResUtil.dp2px(10);
             row.setPadding(padH, padV, padH, padV);
@@ -499,7 +604,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             TextView tv = new TextView(this);
             tv.setText(DisplayTextCleaner.cleanName(site.getName()));
             tv.setDuplicateParentStateEnabled(true);
-            tv.setTextColor(getColorStateList(R.color.color_pill_text));
+            tv.setTextColor(CinemaTheme.pillTextColors());
             if (selected) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
             tv.setTextSize(14);
             tv.setSingleLine(true);
@@ -527,7 +632,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 ImageView check = new ImageView(this);
                 check.setImageResource(R.drawable.ic_kdy_check);
                 check.setDuplicateParentStateEnabled(true);
-                androidx.core.widget.ImageViewCompat.setImageTintList(check, getColorStateList(R.color.color_icon_tint));
+                androidx.core.widget.ImageViewCompat.setImageTintList(check, CinemaTheme.iconTintColors());
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ResUtil.dp2px(16), ResUtil.dp2px(16));
                 clp.setMarginStart(ResUtil.dp2px(6));
                 check.setLayoutParams(clp);
@@ -572,7 +677,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         card.setFocusable(true);
         card.setClickable(true);
         card.setSelected(isCurrent);
-        card.setBackgroundResource(R.drawable.bg_drawer_item);
+        card.setBackground(CinemaTheme.drawerItemBg());
         int padH = ResUtil.dp2px(12);
         int padV = ResUtil.dp2px(10);
         card.setPadding(padH, padV, padH, padV);
@@ -602,7 +707,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         TextView tvName = new TextView(this);
         tvName.setText(displayTitle);
         tvName.setDuplicateParentStateEnabled(true);
-        tvName.setTextColor(getColorStateList(R.color.color_pill_text));
+        tvName.setTextColor(CinemaTheme.pillTextColors());
         if (isCurrent) tvName.setTypeface(tvName.getTypeface(), android.graphics.Typeface.BOLD);
         tvName.setTextSize(14);
         tvName.setSingleLine(true);
@@ -635,7 +740,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             cntBadge.setText(siteCountTag.replace("站", " 个站源"));
             cntBadge.setTextSize(10);
             cntBadge.setDuplicateParentStateEnabled(true);
-            cntBadge.setTextColor(getColorStateList(R.color.color_pill_subtext));
+            cntBadge.setTextColor(CinemaTheme.pillSubTextColors());
             LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             cblp.setMarginStart(ResUtil.dp2px(6));
@@ -671,7 +776,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         FrameLayout pinBtn = new FrameLayout(this);
         pinBtn.setFocusable(true);
         pinBtn.setClickable(true);
-        pinBtn.setBackgroundResource(R.drawable.bg_glass_pill);
+        pinBtn.setBackground(CinemaTheme.glassCircleBg());
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ResUtil.dp2px(32), ResUtil.dp2px(32));
         plp.setMarginStart(ResUtil.dp2px(8));
         pinBtn.setLayoutParams(plp);
@@ -679,7 +784,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         pinIcon.setImageResource(isPinned ? R.drawable.ic_kdy_pin_filled : R.drawable.ic_kdy_pin);
         if (!isPinned) {
             pinIcon.setDuplicateParentStateEnabled(true);
-            androidx.core.widget.ImageViewCompat.setImageTintList(pinIcon, getColorStateList(R.color.color_icon_tint));
+            androidx.core.widget.ImageViewCompat.setImageTintList(pinIcon, CinemaTheme.iconTintColors());
         }
         FrameLayout.LayoutParams pilp = new FrameLayout.LayoutParams(ResUtil.dp2px(16), ResUtil.dp2px(16), Gravity.CENTER);
         pinIcon.setLayoutParams(pilp);
@@ -1089,7 +1194,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setFocusable(true);
         row.setClickable(true);
-        row.setBackgroundResource(R.drawable.bg_drawer_item);
+        row.setBackground(CinemaTheme.drawerItemBg());
         int padH = ResUtil.dp2px(10);
         int padV = ResUtil.dp2px(9);
         row.setPadding(padH, padV, padH, padV);
@@ -1120,7 +1225,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         TextView title = new TextView(this);
         title.setText(item.getVodName());
         title.setDuplicateParentStateEnabled(true);
-        title.setTextColor(getColorStateList(R.color.color_pill_text));
+        title.setTextColor(CinemaTheme.pillTextColors());
         title.setTextSize(14);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         title.setSingleLine(true);
@@ -1138,7 +1243,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         TextView sub = new TextView(this);
         sub.setText(prog.length() > 0 ? prog.toString() : "点击继续播放");
         sub.setDuplicateParentStateEnabled(true);
-        sub.setTextColor(getColorStateList(R.color.color_pill_subtext));
+        sub.setTextColor(CinemaTheme.pillSubTextColors());
         sub.setTextSize(12);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
@@ -1162,7 +1267,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             TextView sourceTag = new TextView(this);
             sourceTag.setText(src.toString());
             sourceTag.setDuplicateParentStateEnabled(true);
-            sourceTag.setTextColor(sameNode ? getColorStateList(R.color.color_pill_subtext) : android.content.res.ColorStateList.valueOf(Color.parseColor("#FF3B82F6")));
+            sourceTag.setTextColor(sameNode ? CinemaTheme.pillSubTextColors() : android.content.res.ColorStateList.valueOf(CinemaTheme.current().accent));
             sourceTag.setTextSize(11);
             sourceTag.setSingleLine(true);
             sourceTag.setEllipsize(TextUtils.TruncateAt.END);
@@ -1235,6 +1340,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
+        mViewModel.action.observe(this, result -> {
+            if (result != null && !TextUtils.isEmpty(result.getMsg())) {
+                Notify.show(result.getMsg());
+            }
+        });
         mViewModel.result.observe(this, result -> {
             if (TYPE_HISTORY.equals(mSelectedTypeId)) return;
             mAdapter.remove("progress");
@@ -1512,8 +1622,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         tab.setFocusable(true);
         tab.setClickable(true);
         tab.setSelected(active);
-        tab.setBackgroundResource(R.drawable.bg_ghost_btn);
-        tab.setTextColor(getColorStateList(R.color.color_pill_text));
+        tab.setBackground(CinemaTheme.ghostBtnBg());
+        tab.setTextColor(CinemaTheme.tabTextColors());
         tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         int padH = ResUtil.dp2px(13);
         int padV = ResUtil.dp2px(5);
@@ -1577,7 +1687,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void checkLastWatchDialog(List<History> items) {
         if (!items.isEmpty() && App.isAppJustLaunched()) {
             App.setAppLaunched();
-            LastWatchToast.create(this, items.get(0)).show();
+            try {
+                if (!isFinishing() && !isDestroyed()) {
+                    LastWatchToast.create(this, items.get(0)).show();
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -1715,10 +1830,21 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         }
     }
 
+    private boolean isConfigOrQrSite(Site site) {
+        if (site == null) return false;
+        String name = site.getName() == null ? "" : site.getName();
+        String api = site.getApi() == null ? "" : site.getApi();
+        return api.contains("KungFu404") || api.contains("Config") || name.contains("配置") || name.contains("Token") || name.contains("扫码");
+    }
+
     @Override
     public void onItemClick(Vod item) {
         if (item.isAction()) {
             mViewModel.action(getHome().getKey(), item.getAction());
+            return;
+        }
+        if (isConfigOrQrSite(getHome())) {
+            VideoActivity.start(this, getHome().getKey(), item.getVodId(), item.getVodName(), item.getVodPic());
             return;
         }
         // Option 1A + 2A: Clicking / pressing OK on any movie smoothly slides in the Right Detail Drawer!
@@ -1827,6 +1953,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     @Override
     protected void onResume() {
         super.onResume();
+        if (mAppliedThemeId != CinemaTheme.getThemeId()) {
+            applyCurrentTheme();
+        }
         mClock.start();
     }
 

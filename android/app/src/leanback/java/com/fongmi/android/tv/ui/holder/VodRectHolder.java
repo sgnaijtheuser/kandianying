@@ -9,6 +9,7 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterVodRectBinding;
 import com.fongmi.android.tv.ui.base.BaseVodHolder;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.ImgUtil;
 
@@ -36,6 +37,8 @@ public class VodRectHolder extends BaseVodHolder {
 
     @Override
     public void initView(Vod item) {
+        binding.focusRing.setBackground(CinemaTheme.posterFocusBg());
+        binding.remark.setTextColor(CinemaTheme.current().accent);
         binding.name.setText(item.getVodName());
         binding.year.setText(item.getVodYear());
         binding.site.setText(DisplayTextCleaner.cleanName(item.getSiteName()));

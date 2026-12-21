@@ -171,51 +171,35 @@ public class Updater {
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v -> dismiss());
     }
 
-    /** Apply sleek dark-glass cinema styling with WenKai typography and clear focus highlight. */
+    /** Apply live CinemaTheme styling with Noto Sans SC typography and clear focus highlight. */
     private void styleDarkCinemaDialog(AlertDialog d) {
         if (d == null) return;
+        com.fongmi.android.tv.utils.CinemaTheme.Palette p = com.fongmi.android.tv.utils.CinemaTheme.current();
         android.graphics.Typeface tf = null;
         try {
-            tf = androidx.core.content.res.ResourcesCompat.getFont(d.getContext(), R.font.kdy_wenkai);
+            tf = androidx.core.content.res.ResourcesCompat.getFont(d.getContext(), R.font.kdy_font);
         } catch (Throwable ignored) {
         }
         if (d.getWindow() != null) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#FF111113"));
-            bg.setCornerRadius(ResUtil.dp2px(16));
-            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#22FFFFFF"));
-            d.getWindow().setBackgroundDrawable(bg);
+            d.getWindow().setBackgroundDrawable(com.fongmi.android.tv.utils.CinemaTheme.dialogBg());
         }
         TextView titleView = d.findViewById(androidx.appcompat.R.id.alertTitle);
         if (titleView != null) {
-            titleView.setTextColor(Color.parseColor("#FFF4F4F2"));
+            titleView.setTextColor(p.text);
             titleView.setTextSize(19);
             if (tf != null) titleView.setTypeface(tf, android.graphics.Typeface.BOLD);
         }
         if (binding != null && binding.desc != null) {
             if (tf != null) binding.desc.setTypeface(tf);
-            binding.desc.setTextColor(Color.parseColor("#FFD4D4D8"));
+            binding.desc.setTextColor(p.textMuted);
         }
         int[] btnIds = {DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE};
         for (int id : btnIds) {
             Button btn = d.getButton(id);
             if (btn != null) {
                 btn.setBackgroundTintList(null);
-                android.graphics.drawable.StateListDrawable sld = new android.graphics.drawable.StateListDrawable();
-                GradientDrawable focused = new GradientDrawable();
-                focused.setColor(Color.parseColor("#FFF4F4F2"));
-                focused.setCornerRadius(ResUtil.dp2px(10));
-                GradientDrawable normal = new GradientDrawable();
-                normal.setColor(Color.parseColor("#FF1E1E24"));
-                normal.setCornerRadius(ResUtil.dp2px(10));
-                sld.addState(new int[]{android.R.attr.state_focused}, focused);
-                sld.addState(new int[]{}, normal);
-                btn.setBackground(sld);
-                android.content.res.ColorStateList csl = new android.content.res.ColorStateList(
-                        new int[][]{new int[]{android.R.attr.state_focused}, new int[]{}},
-                        new int[]{Color.parseColor("#FF09090B"), Color.parseColor("#FFF4F4F2")}
-                );
-                btn.setTextColor(csl);
+                btn.setBackground(com.fongmi.android.tv.utils.CinemaTheme.secondaryBtnBg());
+                btn.setTextColor(com.fongmi.android.tv.utils.CinemaTheme.pillTextColors());
                 if (tf != null) btn.setTypeface(tf, android.graphics.Typeface.BOLD);
                 btn.setTextSize(14);
                 btn.setPadding(ResUtil.dp2px(18), ResUtil.dp2px(8), ResUtil.dp2px(18), ResUtil.dp2px(8));
@@ -338,11 +322,10 @@ public class Updater {
             // checkPermission=true：无安装权限时先保存待安装文件，授权返回后由 App 自动续装
             UpdateInstaller installer = UpdateInstaller.get();
             if (installer.install(file, true)) return;
-            if (!installer.hasInstallPermission()) {
-                installer.requestInstallPermission();
-                Notify.show("请允许安装未知应用，授权返回后将自动安装");
+            if (!installer.hasInstallPermission() && installer.requestInstallPermission()) {
+                Notify.show("请允许「看电影」安装未知应用，返回后将自动继续安装");
             } else {
-                Notify.show("安装失败：更新文件不可用");
+                Notify.show("已下载至本地缓存，若系统拦截请手动授权安装权限");
             }
         });
     }

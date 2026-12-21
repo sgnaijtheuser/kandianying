@@ -21,6 +21,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Setting;
 import com.fongmi.android.tv.event.RefreshEvent;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
@@ -97,10 +98,9 @@ public abstract class BaseActivity extends AppCompatActivity {
     }
 
     private void refreshWall() {
-        // Pure Obsidian Black (#09090B) everywhere: avoids 4K wallpaper OOM & post-destroy window crash
         try {
             if (isFinishing() || isDestroyed() || getWindow() == null) return;
-            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF09090B));
+            getWindow().setBackgroundDrawable(CinemaTheme.canvasBg());
         } catch (Throwable ignored) {
         }
     }

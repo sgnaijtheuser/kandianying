@@ -507,6 +507,7 @@
                     android:scaleType="centerCrop" />
 
                 <View
+                    android:id="@+id/detailFade"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="@drawable/bg_detail_poster_fade" />

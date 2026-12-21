@@ -1,9 +1,8 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Activity;
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -15,22 +14,22 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.res.ResourcesCompat;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
- * Unified Pure Obsidian TV Dialog with guaranteed LXGW WenKai typography and
- * unmistakable Apple tvOS / Material 3 TV focus pills (Solid Warm White #F4F4F2 + Obsidian Black text)
- * — immune to MaterialButton backgroundTint overrides!
+ * Unified Cinema TV Dialog with Noto Sans SC typography and live CinemaTheme palette
+ * — immune to MaterialButton backgroundTint overrides and safe against BadTokenException.
  */
 public final class ObsidianDialog {
 
     private ObsidianDialog() {
     }
 
-    public static Typeface wenkai(Context ctx) {
+    public static Typeface appFont(Context ctx) {
         try {
-            return ResourcesCompat.getFont(ctx, R.font.kdy_wenkai);
+            return ResourcesCompat.getFont(ctx, R.font.kdy_font);
         } catch (Throwable ignored) {
             return Typeface.DEFAULT;
         }
@@ -47,7 +46,12 @@ public final class ObsidianDialog {
             Runnable onNegative,
             boolean focusPositiveByDefault
     ) {
-        Typeface tf = wenkai(ctx);
+        if (ctx instanceof Activity) {
+            Activity a = (Activity) ctx;
+            if (a.isFinishing() || a.isDestroyed()) return null;
+        }
+        CinemaTheme.Palette p = CinemaTheme.current();
+        Typeface tf = appFont(ctx);
 
         LinearLayout root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -58,7 +62,7 @@ public final class ObsidianDialog {
             TextView tvTitle = new TextView(ctx);
             tvTitle.setText(title);
             tvTitle.setTypeface(tf, Typeface.BOLD);
-            tvTitle.setTextColor(Color.parseColor("#FFF4F4F2"));
+            tvTitle.setTextColor(p.text);
             tvTitle.setTextSize(19);
             root.addView(tvTitle);
         }
@@ -67,7 +71,7 @@ public final class ObsidianDialog {
             TextView tvMsg = new TextView(ctx);
             tvMsg.setText(message);
             tvMsg.setTypeface(tf);
-            tvMsg.setTextColor(Color.parseColor("#FFB4B4BC"));
+            tvMsg.setTextColor(p.textMuted);
             tvMsg.setTextSize(14);
             tvMsg.setLineSpacing(ResUtil.dp2px(4), 1f);
             LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
@@ -102,7 +106,7 @@ public final class ObsidianDialog {
             if (!TextUtils.isEmpty(negativeText)) {
                 negBtn = buildPillButton(ctx, tf, negativeText);
                 negBtn.setOnClickListener(v -> {
-                    dialog.dismiss();
+                    try { dialog.dismiss(); } catch (Throwable ignored) {}
                     if (onNegative != null) onNegative.run();
                 });
                 btnBar.addView(negBtn);
@@ -115,7 +119,7 @@ public final class ObsidianDialog {
                 if (negBtn != null) plp.setMarginStart(ResUtil.dp2px(10));
                 posBtn.setLayoutParams(plp);
                 posBtn.setOnClickListener(v -> {
-                    dialog.dismiss();
+                    try { dialog.dismiss(); } catch (Throwable ignored) {}
                     if (onPositive != null) onPositive.run();
                 });
                 btnBar.addView(posBtn);
@@ -129,13 +133,12 @@ public final class ObsidianDialog {
             }
         }
 
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#FF111113"));
-            bg.setCornerRadius(ResUtil.dp2px(16));
-            bg.setStroke(ResUtil.dp2px(1), Color.parseColor("#22FFFFFF"));
-            dialog.getWindow().setBackgroundDrawable(bg);
+        try {
+            dialog.show();
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(CinemaTheme.dialogBg());
+            }
+        } catch (Throwable ignored) {
         }
         return dialog;
     }
@@ -148,8 +151,8 @@ public final class ObsidianDialog {
         btn.setGravity(Gravity.CENTER);
         btn.setFocusable(true);
         btn.setClickable(true);
-        btn.setBackgroundResource(R.drawable.bg_secondary_btn);
-        btn.setTextColor(ctx.getColorStateList(R.color.color_pill_text));
+        btn.setBackground(CinemaTheme.secondaryBtnBg());
+        btn.setTextColor(CinemaTheme.pillTextColors());
         int padH = ResUtil.dp2px(20);
         btn.setPadding(padH, 0, padH, 0);
         btn.setLayoutParams(new LinearLayout.LayoutParams(
@@ -157,15 +160,16 @@ public final class ObsidianDialog {
         return btn;
     }
 
-    public static View buildOptionCard(Context ctx, String titleText, String descText, Runnable onClick) {
-        Typeface tf = wenkai(ctx);
+    public static View buildOptionCard(Context ctx, String titleText, String descText, boolean selected, Runnable onClick) {
+        Typeface tf = appFont(ctx);
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setFocusable(true);
         card.setClickable(true);
-        card.setBackgroundResource(R.drawable.bg_drawer_item);
+        card.setSelected(selected);
+        card.setBackground(CinemaTheme.drawerItemBg());
         int padH = ResUtil.dp2px(14);
-        int padV = ResUtil.dp2px(12);
+        int padV = ResUtil.dp2px(11);
         card.setPadding(padH, padV, padH, padV);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -177,7 +181,7 @@ public final class ObsidianDialog {
         tvTitle.setTypeface(tf, Typeface.BOLD);
         tvTitle.setTextSize(15);
         tvTitle.setDuplicateParentStateEnabled(true);
-        tvTitle.setTextColor(ctx.getColorStateList(R.color.color_pill_text));
+        tvTitle.setTextColor(CinemaTheme.pillTextColors());
         card.addView(tvTitle);
 
         if (!TextUtils.isEmpty(descText)) {
@@ -187,7 +191,7 @@ public final class ObsidianDialog {
             tvDesc.setTextSize(12);
             tvDesc.setLineSpacing(ResUtil.dp2px(2), 1f);
             tvDesc.setDuplicateParentStateEnabled(true);
-            tvDesc.setTextColor(ctx.getColorStateList(R.color.color_pill_subtext));
+            tvDesc.setTextColor(CinemaTheme.pillSubTextColors());
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dlp.topMargin = ResUtil.dp2px(4);
@@ -196,5 +200,9 @@ public final class ObsidianDialog {
 
         card.setOnClickListener(v -> onClick.run());
         return card;
+    }
+
+    public static View buildOptionCard(Context ctx, String titleText, String descText, Runnable onClick) {
+        return buildOptionCard(ctx, titleText, descText, false, onClick);
     }
 }

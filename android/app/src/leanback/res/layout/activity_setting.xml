@@ -214,7 +214,7 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:nextFocusUp="@id/sourceSync"
-            android:nextFocusDown="@id/player"
+            android:nextFocusDown="@id/cinemaTheme"
             android:orientation="horizontal">
 
             <TextView
@@ -238,6 +238,42 @@
                 android:singleLine="true"
                 android:text="夸克 / 阿里 / UC / 115 · 点击配置"
                 android:textColor="@color/color_pill_text"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <!-- 影院主题配色（5 套投影配色实时切换） -->
+        <LinearLayout
+            android:id="@+id/cinemaTheme"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/selector_item"
+            android:focusable="true"
+            android:nextFocusUp="@id/cloudDrive"
+            android:nextFocusDown="@id/player"
+            android:orientation="horizontal">
+
+            <TextView
+                android:duplicateParentState="true"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:layout_weight="0.4"
+                android:text="影院主题配色"
+                android:textColor="@color/color_pill_text"
+                android:textSize="18sp" />
+
+            <TextView
+                android:duplicateParentState="true"
+                android:id="@+id/cinemaThemeText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="0.6"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:singleLine="true"
+                android:text="暗夜流金"
+                android:textColor="@color/color_pill_subtext"
                 android:textSize="16sp" />
         </LinearLayout>
 

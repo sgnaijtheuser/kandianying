@@ -43,6 +43,7 @@ import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.dialog.SyncSettingsDialog;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.utils.AutoSourceManager;
+import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.CrashLogManager;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
@@ -111,6 +112,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.sourceSyncText.setText(AutoSourceManager.getLastSyncTimeFormatted() + " · 点击同步");
         refreshCloudDriveSummary();
         refreshCrashSummary();
+        applyCurrentThemeToSetting();
         setUpdateSourceText();
         setCacheText();
         setOtherText();
@@ -148,6 +150,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.live.setOnClickListener(this::onLive);
         mBinding.sourceSync.setOnClickListener(this::onSourceSync);
         mBinding.cloudDrive.setOnClickListener(this::onCloudDrive);
+        mBinding.cinemaTheme.setOnClickListener(this::onCinemaTheme);
         mBinding.crashLog.setOnClickListener(this::onCrashLog);
         mBinding.exitApp.setOnClickListener(this::onExitApp);
         mBinding.wall.setOnClickListener(this::onWall);
@@ -197,10 +200,93 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
         mBinding.crashLogText.setText(count > 0 ? "已记录 " + count + " 次闪退 · 点击查看" : "暂无闪退 · 点击查看");
     }
 
+    private void applyCurrentThemeToSetting() {
+        CinemaTheme.Palette p = CinemaTheme.current();
+        mBinding.getRoot().setBackground(CinemaTheme.canvasBg());
+        if (getWindow() != null) getWindow().setBackgroundDrawable(CinemaTheme.canvasBg());
+        mBinding.cinemaThemeText.setText(p.name + " · 点击切换");
+        CinemaTheme.styleSettingRowsRecursively(mBinding.getRoot());
+    }
+
+    private void onCinemaTheme(View view) {
+        int currentId = CinemaTheme.getThemeId();
+        android.widget.LinearLayout list = new android.widget.LinearLayout(this);
+        list.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final androidx.appcompat.app.AlertDialog[] holder = new androidx.appcompat.app.AlertDialog[1];
+        View focusTarget = null;
+
+        for (CinemaTheme.Palette palette : CinemaTheme.ALL) {
+            boolean selected = (palette.id == currentId);
+            String title = (selected ? "● " : "") + palette.name + (selected ? "（当前）" : "");
+            View card = ObsidianDialog.buildOptionCard(this, title, palette.desc, selected, () -> {
+                if (holder[0] != null) holder[0].dismiss();
+                CinemaTheme.setThemeId(palette.id);
+                applyCurrentThemeToSetting();
+                Notify.show("已切换配色：" + palette.name);
+            });
+            // Add color swatch dot to the left of each theme option
+            if (card instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                row.setFocusable(true);
+                row.setClickable(true);
+                row.setSelected(selected);
+                row.setBackground(CinemaTheme.drawerItemBg());
+                int padH = ResUtil.dp2px(12);
+                int padV = ResUtil.dp2px(10);
+                row.setPadding(padH, padV, padH, padV);
+                android.widget.LinearLayout.LayoutParams rlp = new android.widget.LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = ResUtil.dp2px(8);
+                row.setLayoutParams(rlp);
+
+                android.view.View swatch = new android.view.View(this);
+                android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
+                sbg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                sbg.setColor(palette.focusBg);
+                sbg.setStroke(ResUtil.dp2px(2), palette.bg);
+                swatch.setBackground(sbg);
+                android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(ResUtil.dp2px(22), ResUtil.dp2px(22));
+                slp.setMarginEnd(ResUtil.dp2px(12));
+                row.addView(swatch, slp);
+
+                card.setFocusable(false);
+                card.setClickable(false);
+                card.setBackground(null);
+                card.setPadding(0, 0, 0, 0);
+                card.setDuplicateParentStateEnabled(true);
+                row.addView(card, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                row.setOnClickListener(v -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    CinemaTheme.setThemeId(palette.id);
+                    applyCurrentThemeToSetting();
+                    Notify.show("已切换配色：" + palette.name);
+                });
+                if (selected) focusTarget = row;
+                list.addView(row);
+            }
+        }
+
+        holder[0] = ObsidianDialog.show(
+                this,
+                "影院主题配色",
+                "专为 4K 投影白墙调校，选择后立即生效：",
+                list,
+                null,
+                null,
+                "返回",
+                null,
+                false
+        );
+        View ft = focusTarget != null ? focusTarget : (list.getChildCount() > 0 ? list.getChildAt(0) : null);
+        if (ft != null) ft.post(ft::requestFocus);
+    }
+
     private void onCrashLog(View view) {
         String crashUrl = Server.get().getAddress() + "/crash";
         int count = CrashLogManager.getCrashCount();
-        android.graphics.Typeface tf = ObsidianDialog.wenkai(this);
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
 
         android.widget.LinearLayout root = new android.widget.LinearLayout(this);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -374,7 +460,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
 
     private void showCloudQrDialog() {
         String cloudUrl = Server.get().getAddress() + "/cloud";
-        android.graphics.Typeface tf = ObsidianDialog.wenkai(this);
+        android.graphics.Typeface tf = ObsidianDialog.appFont(this);
         android.widget.LinearLayout box = new android.widget.LinearLayout(this);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
