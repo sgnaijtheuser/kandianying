@@ -187,9 +187,9 @@ public final class CinemaTheme {
     public static Drawable settingRowBg() {
         Palette p = current();
         StateListDrawable sld = new StateListDrawable();
-        sld.addState(new int[]{android.R.attr.state_focused}, roundRectPad(p.focusBg, 10, 14, 10));
-        sld.addState(new int[]{android.R.attr.state_activated}, roundRectPad(p.selectedBg, 10, 14, 10));
-        sld.addState(new int[]{}, roundRectPad(p.surface, 10, 14, 10));
+        sld.addState(new int[]{android.R.attr.state_focused}, roundRect(p.focusBg, 10));
+        sld.addState(new int[]{android.R.attr.state_activated}, roundRect(p.selectedBg, 10));
+        sld.addState(new int[]{}, roundRect(p.surface, 10));
         return sld;
     }
 
@@ -273,21 +273,37 @@ public final class CinemaTheme {
     public static void styleButtonOrNav(View view, boolean isSecondary) {
         if (view == null) return;
         view.setBackground(isSecondary ? secondaryBtnBg() : ghostBtnBg());
-        applyTextAndIcons(view, false);
+        applyTextAndIcons(view, false, false);
+    }
+
+    /**
+     * Header bar ghost buttons: default text & icon color matches Category Tabs (muted),
+     * avoiding overly bright white text in the header while keeping crisp focus contrast.
+     */
+    public static void styleHeaderNav(View view) {
+        if (view == null) return;
+        view.setBackground(ghostBtnBg());
+        applyTextAndIcons(view, false, true);
     }
 
     public static void styleSettingRowsRecursively(View root) {
         if (root == null) return;
         Palette p = current();
         if (root.isFocusable() && (root instanceof ViewGroup || root instanceof ImageView)) {
+            int pl = root.getPaddingLeft();
+            int pt = root.getPaddingTop();
+            int pr = root.getPaddingRight();
+            int pb = root.getPaddingBottom();
             if (root instanceof ImageView) {
                 root.setBackground(settingRowBg());
+                root.setPadding(pl, pt, pr, pb);
                 ImageViewCompat.setImageTintList((ImageView) root, iconTintColors());
                 return;
             }
             if (root instanceof ViewGroup) {
                 root.setBackground(settingRowBg());
-                applyTextAndIcons(root, true);
+                root.setPadding(pl, pt, pr, pb);
+                applyTextAndIcons(root, true, false);
                 return;
             }
         }
@@ -301,9 +317,10 @@ public final class CinemaTheme {
         }
     }
 
-    private static void applyTextAndIcons(View container, boolean subtextOnSecond) {
+    private static void applyTextAndIcons(View container, boolean subtextOnSecond, boolean mutedDefault) {
+        ColorStateList primaryColors = mutedDefault ? tabTextColors() : pillTextColors();
         if (container instanceof TextView) {
-            ((TextView) container).setTextColor(pillTextColors());
+            ((TextView) container).setTextColor(primaryColors);
             return;
         }
         if (!(container instanceof ViewGroup)) return;
@@ -313,13 +330,13 @@ public final class CinemaTheme {
             View c = vg.getChildAt(i);
             if (c instanceof TextView) {
                 c.setDuplicateParentStateEnabled(true);
-                ((TextView) c).setTextColor((subtextOnSecond && tvIndex > 0) ? pillSubTextColors() : pillTextColors());
+                ((TextView) c).setTextColor((subtextOnSecond && tvIndex > 0) ? pillSubTextColors() : primaryColors);
                 tvIndex++;
             } else if (c instanceof ImageView) {
                 c.setDuplicateParentStateEnabled(true);
-                ImageViewCompat.setImageTintList((ImageView) c, iconTintColors());
+                ImageViewCompat.setImageTintList((ImageView) c, primaryColors);
             } else if (c instanceof ViewGroup) {
-                applyTextAndIcons(c, subtextOnSecond);
+                applyTextAndIcons(c, subtextOnSecond, mutedDefault);
             }
         }
     }

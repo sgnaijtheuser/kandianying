@@ -129,6 +129,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private Vod mDetailVod;
     private int mDetailRequestToken = 0;
     private ObjectAnimator mSpinnerAnim;
+    private boolean mHeaderVisible = true;
+    private View mLastHeaderFocus;
+    private android.animation.ValueAnimator mHeaderAnim;
+    private int mHeaderTargetHeight = 0;
 
     private Site getHome() {
         return VodConfig.get().getHome();
@@ -216,6 +220,85 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 }
             }
         });
+
+        // Immersive HeaderBar: auto-hide when browsing poster wall, reveal when returning to header
+        mBinding.homeRoot.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+            if (isFinishing() || isDestroyed() || newFocus == null) return;
+            if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
+            if (isDescendantOf(newFocus, mBinding.recycler)) {
+                setHeaderVisible(false);
+            } else if (isDescendantOf(newFocus, mBinding.toolbar)) {
+                mLastHeaderFocus = newFocus;
+                setHeaderVisible(true);
+            }
+        });
+    }
+
+    private void setHeaderVisible(boolean visible) {
+        if (mHeaderVisible == visible) return;
+        mHeaderVisible = visible;
+        if (mHeaderTargetHeight <= 0) {
+            int measured = mBinding.toolbar.getHeight();
+            mHeaderTargetHeight = measured > 0 ? measured : ResUtil.dp2px(56);
+        }
+        if (mHeaderAnim != null && mHeaderAnim.isRunning()) mHeaderAnim.cancel();
+        int startH = mBinding.toolbar.getVisibility() == View.VISIBLE
+                ? (mBinding.toolbar.getLayoutParams().height > 0 ? mBinding.toolbar.getLayoutParams().height : mHeaderTargetHeight)
+                : 0;
+        int endH = visible ? mHeaderTargetHeight : 0;
+        if (visible) {
+            mBinding.toolbar.setVisibility(View.VISIBLE);
+            mBinding.toolbarDivider.setVisibility(View.VISIBLE);
+        }
+        mHeaderAnim = android.animation.ValueAnimator.ofInt(startH, endH);
+        mHeaderAnim.setDuration(160);
+        mHeaderAnim.addUpdateListener(anim -> {
+            int h = (int) anim.getAnimatedValue();
+            android.view.ViewGroup.LayoutParams lp = mBinding.toolbar.getLayoutParams();
+            lp.height = h;
+            mBinding.toolbar.setLayoutParams(lp);
+            float frac = mHeaderTargetHeight > 0 ? Math.max(0f, Math.min(1f, h / (float) mHeaderTargetHeight)) : (visible ? 1f : 0f);
+            mBinding.toolbar.setAlpha(frac);
+        });
+        mHeaderAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                if (!mHeaderVisible) {
+                    mBinding.toolbar.setVisibility(View.GONE);
+                    mBinding.toolbarDivider.setVisibility(View.GONE);
+                } else {
+                    mBinding.toolbar.setAlpha(1f);
+                }
+            }
+        });
+        mHeaderAnim.start();
+    }
+
+    private void revealHeaderAndFocus() {
+        setHeaderVisible(true);
+        View target = (mLastHeaderFocus != null && mLastHeaderFocus.isAttachedToWindow())
+                ? mLastHeaderFocus : mBinding.btnSourceDrawer;
+        target.post(target::requestFocus);
+    }
+
+    private boolean focusActiveCategoryTab() {
+        if (mBinding.categoryScroll.getVisibility() != View.VISIBLE || mBinding.categoryContainer.getChildCount() == 0) {
+            return false;
+        }
+        View target = null;
+        for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
+            View child = mBinding.categoryContainer.getChildAt(i);
+            if (mSelectedTypeId.equals(child.getTag())) {
+                target = child;
+                break;
+            }
+        }
+        if (target == null) target = mBinding.categoryContainer.getChildAt(0);
+        if (target != null) {
+            target.requestFocus();
+            return true;
+        }
+        return false;
     }
 
     // ==================== LIVE 5-THEME CINEMA ENGINE ====================
@@ -227,14 +310,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.homeRoot.setBackground(CinemaTheme.canvasBg());
         if (getWindow() != null) getWindow().setBackgroundDrawable(CinemaTheme.canvasBg());
 
-        // Top Bar
-        CinemaTheme.styleButtonOrNav(mBinding.btnSourceDrawer, false);
-        CinemaTheme.styleButtonOrNav(mBinding.btnNavSearch, false);
-        CinemaTheme.styleButtonOrNav(mBinding.btnNavLive, false);
-        CinemaTheme.styleButtonOrNav(mBinding.btnNavHistory, false);
-        CinemaTheme.styleButtonOrNav(mBinding.btnNavKeep, false);
-        CinemaTheme.styleButtonOrNav(mBinding.btnNavSetting, false);
+        // Top Bar (muted default color matching Category Tabs)
+        CinemaTheme.styleHeaderNav(mBinding.btnSourceDrawer);
+        CinemaTheme.styleHeaderNav(mBinding.btnNavSearch);
+        CinemaTheme.styleHeaderNav(mBinding.btnNavLive);
+        CinemaTheme.styleHeaderNav(mBinding.btnNavHistory);
+        CinemaTheme.styleHeaderNav(mBinding.btnNavKeep);
+        CinemaTheme.styleHeaderNav(mBinding.btnNavSetting);
         mBinding.clock.setTextColor(p.textDim);
+        mBinding.toolbarDivider.setBackgroundColor(p.hairline);
         mBinding.categoryDivider.setBackgroundColor(p.hairline);
 
         // Left Source & Node Drawer
@@ -1955,7 +2039,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             tab.setSelected(active);
             if (tab instanceof TextView) {
                 TextView tv = (TextView) tab;
-                tv.setTypeface(tf, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                tv.setTypeface(tf, android.graphics.Typeface.NORMAL);
             }
         }
     }
@@ -1974,7 +2058,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         tab.setSelected(active);
         tab.setBackground(CinemaTheme.ghostBtnBg());
         tab.setTextColor(CinemaTheme.tabTextColors());
-        tab.setTypeface(tf, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        tab.setTypeface(tf, android.graphics.Typeface.NORMAL);
         int padH = ResUtil.dp2px(14);
         tab.setPadding(padH, 0, padH, 0);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
@@ -2334,6 +2418,16 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             else openLeftDrawer(true);
             return true;
         }
+        if (event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
+                && !mHeaderVisible
+                && !mLeftDrawerOpen && !mRightDrawerOpen && !mHistoryDrawerOpen && !mKeepDrawerOpen) {
+            View cur = getCurrentFocus();
+            if (cur != null && isDescendantOf(cur, mBinding.categoryContainer)) {
+                revealHeaderAndFocus();
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
@@ -2373,10 +2467,20 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             setHistoryDelete(false);
         } else if (returnFromQrSiteIfNeeded()) {
             // Seamlessly returned from QR/Netdisk config site back to the movie poster wall!
-        } else if (mBinding.recycler.getLayoutManager() instanceof LinearLayoutManager && ((LinearLayoutManager) mBinding.recycler.getLayoutManager()).findFirstVisibleItemPosition() > 0) {
-            mBinding.recycler.smoothScrollToPosition(0);
         } else {
-            showExitDialog();
+            View cur = getCurrentFocus();
+            if (cur != null && isDescendantOf(cur, mBinding.recycler)) {
+                // Stage 1: Poster wall -> return focus to active Category Tab (keep scroll position!)
+                if (!focusActiveCategoryTab()) {
+                    revealHeaderAndFocus();
+                }
+            } else if (!mHeaderVisible || (cur != null && isDescendantOf(cur, mBinding.categoryContainer))) {
+                // Stage 2: Category Tab (or hidden header) -> reveal and focus HeaderBar
+                revealHeaderAndFocus();
+            } else {
+                // Stage 3: HeaderBar visible & focused -> confirm exit
+                showExitDialog();
+            }
         }
     }
 
@@ -2406,6 +2510,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     @Override
     protected void onDestroy() {
         if (mSpinnerAnim != null) mSpinnerAnim.cancel();
+        if (mHeaderAnim != null) mHeaderAnim.cancel();
         WallConfig.get().clear();
         LiveConfig.get().clear();
         VodConfig.get().clear();

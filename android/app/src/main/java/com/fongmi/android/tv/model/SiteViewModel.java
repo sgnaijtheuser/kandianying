@@ -286,9 +286,12 @@ public class SiteViewModel extends ViewModel {
                     result.postValue(Result.error("加载超时，请重试"));
                 } else {
                     Logger.e("Error", e);
-                    com.fongmi.android.tv.utils.CrashLogManager.recordException(App.get(), "SiteViewModel", e);
-                    com.fongmi.android.tv.utils.DiagLogUploader.trace("SiteViewModel error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
-                    result.postValue(Result.error(e.getMessage() == null ? "加载失败，请重试" : e.getMessage()));
+                    Throwable root = e.getCause() != null ? e.getCause() : e;
+                    com.fongmi.android.tv.utils.DiagLogUploader.trace("SiteViewModel error: " + root.getClass().getSimpleName() + ": " + root.getMessage());
+                    if (!(root instanceof IndexOutOfBoundsException)) {
+                        com.fongmi.android.tv.utils.CrashLogManager.recordException(App.get(), "SiteViewModel", e);
+                    }
+                    result.postValue(Result.error(root.getMessage() == null ? "加载失败，请重试" : root.getMessage()));
                 }
             }
         });

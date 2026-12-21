@@ -459,7 +459,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
                 // If spider threw a Java exception (e.g. IndexOutOfBoundsException), don't exit — auto-search other working sources!
                 boolean isJavaErr = msg.contains("Exception") || msg.contains("Index:") || msg.contains("Size:");
                 if (isJavaErr) {
-                    Notify.show("当前源解析异常，正在自动切换其他可用片源...");
+                    Notify.show("当前站无直链，正在全网为您搜源...");
                     setEmpty(false);
                     return;
                 }
