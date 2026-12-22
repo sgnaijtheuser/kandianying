@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2026-12-22 21:44:40",
+  "updated_at": "2026-12-23 06:52:00",
   "vod_total_probed": 43,
   "vod_working_count": 32,
-  "live_playlists_working": 31,
-  "live_channels_count": 22939,
-  "unique_live_channels": 20720,
+  "live_playlists_working": 32,
+  "live_channels_count": 23173,
+  "unique_live_channels": 20550,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,7 +22,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 609,
+      "latency_ms": 475,
       "size_bytes": 33846
     },
     {
@@ -32,7 +32,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 110,
-      "latency_ms": 147,
+      "latency_ms": 110,
       "size_bytes": 27385
     },
     {
@@ -42,7 +42,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 152,
-      "latency_ms": 221,
+      "latency_ms": 226,
       "size_bytes": 41146
     },
     {
@@ -52,7 +52,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 110,
-      "latency_ms": 228,
+      "latency_ms": 237,
       "size_bytes": 27385
     },
     {
@@ -62,7 +62,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 213,
+      "latency_ms": 252,
       "size_bytes": 108349
     },
     {
@@ -72,7 +72,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 1269,
+      "latency_ms": 1279,
       "size_bytes": 33846
     },
     {
@@ -82,7 +82,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 1368,
+      "latency_ms": 1389,
       "size_bytes": 33846
     },
     {
@@ -92,7 +92,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 44,
-      "latency_ms": 644,
+      "latency_ms": 674,
       "size_bytes": 18346
     },
     {
@@ -102,7 +102,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 404,
+      "latency_ms": 308,
       "size_bytes": 57874
     },
     {
@@ -112,18 +112,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 67,
-      "latency_ms": 110,
+      "latency_ms": 123,
       "size_bytes": 24889
-    },
-    {
-      "name": "荐片",
-      "url": "https://tv.203511.xyz/0821.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 36,
-      "latency_ms": 199,
-      "size_bytes": 13167
     },
     {
       "name": "ok线路2",
@@ -132,8 +122,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 1,
-      "latency_ms": 202,
+      "latency_ms": 167,
       "size_bytes": 424
+    },
+    {
+      "name": "荐片",
+      "url": "https://tv.203511.xyz/0821.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 36,
+      "latency_ms": 194,
+      "size_bytes": 13167
     },
     {
       "name": "菜妮丝 · 极速直连",
@@ -142,7 +142,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 230,
+      "latency_ms": 283,
       "size_bytes": 16013
     },
     {
@@ -152,7 +152,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 419,
+      "latency_ms": 397,
       "size_bytes": 33846
     },
     {
@@ -162,7 +162,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 516,
+      "latency_ms": 464,
       "size_bytes": 33846
     }
   ]
