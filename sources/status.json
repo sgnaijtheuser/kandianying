@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2026-12-22 08:15:46",
+  "updated_at": "2026-12-22 21:44:40",
   "vod_total_probed": 43,
   "vod_working_count": 32,
-  "live_playlists_working": 33,
-  "live_channels_count": 23605,
-  "unique_live_channels": 21014,
+  "live_playlists_working": 31,
+  "live_channels_count": 22939,
+  "unique_live_channels": 20720,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,7 +22,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 347,
+      "latency_ms": 609,
       "size_bytes": 33846
     },
     {
@@ -31,9 +31,9 @@
       "tag": "zoo.ink",
       "region": "海外直连",
       "verified_jar": true,
-      "site_count": 111,
-      "latency_ms": 89,
-      "size_bytes": 27919
+      "site_count": 110,
+      "latency_ms": 147,
+      "size_bytes": 27385
     },
     {
       "name": "神秘大佬",
@@ -41,9 +41,9 @@
       "tag": "zoo.ink",
       "region": "海外直连",
       "verified_jar": true,
-      "site_count": 153,
-      "latency_ms": 165,
-      "size_bytes": 41680
+      "site_count": 152,
+      "latency_ms": 221,
+      "size_bytes": 41146
     },
     {
       "name": "潇洒Github备用",
@@ -51,9 +51,9 @@
       "tag": "zoo.ink",
       "region": "海外直连",
       "verified_jar": true,
-      "site_count": 111,
-      "latency_ms": 172,
-      "size_bytes": 27919
+      "site_count": 110,
+      "latency_ms": 228,
+      "size_bytes": 27385
     },
     {
       "name": "拾光",
@@ -62,7 +62,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 112,
+      "latency_ms": 213,
       "size_bytes": 108349
     },
     {
@@ -72,7 +72,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 1150,
+      "latency_ms": 1269,
       "size_bytes": 33846
     },
     {
@@ -82,7 +82,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 98,
-      "latency_ms": 1275,
+      "latency_ms": 1368,
       "size_bytes": 33846
     },
     {
@@ -92,7 +92,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 44,
-      "latency_ms": 549,
+      "latency_ms": 644,
       "size_bytes": 18346
     },
     {
@@ -102,7 +102,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 318,
+      "latency_ms": 404,
       "size_bytes": 57874
     },
     {
@@ -112,7 +112,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 67,
-      "latency_ms": 74,
+      "latency_ms": 110,
       "size_bytes": 24889
     },
     {
@@ -122,7 +122,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 36,
-      "latency_ms": 115,
+      "latency_ms": 199,
       "size_bytes": 13167
     },
     {
@@ -132,28 +132,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 1,
-      "latency_ms": 115,
+      "latency_ms": 202,
       "size_bytes": 424
-    },
-    {
-      "name": "牛二",
-      "url": "https://9280.kstore.space/newwex.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 98,
-      "latency_ms": 367,
-      "size_bytes": 33846
-    },
-    {
-      "name": "牛儿",
-      "url": "https://9280.kstore.space/wex.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 98,
-      "latency_ms": 381,
-      "size_bytes": 33846
     },
     {
       "name": "菜妮丝 · 极速直连",
@@ -162,8 +142,28 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 396,
+      "latency_ms": 230,
       "size_bytes": 16013
+    },
+    {
+      "name": "牛儿",
+      "url": "https://9280.kstore.space/wex.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 98,
+      "latency_ms": 419,
+      "size_bytes": 33846
+    },
+    {
+      "name": "牛二",
+      "url": "https://9280.kstore.space/newwex.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 98,
+      "latency_ms": 516,
+      "size_bytes": 33846
     }
   ]
 }
