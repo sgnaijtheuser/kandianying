@@ -18,6 +18,7 @@
         android:textSize="16sp" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scrollbars="none">
@@ -32,4 +33,9 @@
             tools:text="• 彻底根除首页滚动回弹 Bug\n• 全新暗夜双抽屉极简影院风" />
 
     </androidx.core.widget.NestedScrollView>
+
+    <include
+        android:id="@+id/progress"
+        layout="@layout/view_update_progress"
+        android:visibility="gone" />
 </LinearLayout>

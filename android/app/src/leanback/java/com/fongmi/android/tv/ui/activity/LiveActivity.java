@@ -609,7 +609,7 @@ public class LiveActivity extends BaseActivity implements GroupPresenter.OnClick
             fetch(item);
         } else if (mChannel.hasCatchup()) {
             mBinding.widget.title.setText(getString(R.string.detail_title, mChannel.getName(), item.getTitle()));
-            Notify.show(getString(R.string.play_ready, item.getTitle()));
+            
             setActivated(item);
             fetch(item);
         }

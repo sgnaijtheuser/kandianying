@@ -132,7 +132,7 @@ public class UpdateService extends Service implements Download.Callback {
         // 缓存复用：同版本文件存在且大小吻合时直接进入校验安装；
         // 大小不符（上次下载中断）保留断点，由 Download 走 Range 续传（不支持时自动整包重下）
         if (file.isFile() && file.length() > 0 && (update.size() <= 0 || file.length() == update.size())) {
-            verify(file);
+            startVerify(file);
             return;
         }
         if (!hasSpace()) {
@@ -218,14 +218,23 @@ public class UpdateService extends Service implements Download.Callback {
 
     @Override
     public void success(File f) {
-        verify(f);
+        startVerify(f);
     }
 
     // ==================== 校验与收尾 ====================
 
+    /** 计算摘要要读完整个安装包，放到后台线程，避免界面卡住 */
+    private void startVerify(File f) {
+        if (finished) return;
+        Updater.get().onVerifying();
+        executor.execute(() -> verify(f));
+    }
+
     private void verify(File f) {
         if (finished) return;
-        if (!verifyDigest(f, update.digest()) || !update.verifyApk()) {
+        boolean valid = verifyDigest(f, update.digest()) && update.verifyApk();
+        if (finished) return;
+        if (!valid) {
             Logger.e("UpdateService: 更新包校验失败，删除 " + f.getName());
             Path.clear(f);
             fail(getString(R.string.update_verify_failed));

@@ -122,7 +122,7 @@ public class Notify {
         mHandler.removeCallbacksAndMessages(null);
         // 延迟一帧再显示，确保上一次的 cancel 已生效，彻底消除连弹
         mHandler.post(() -> {
-            if (mToast != null) mToast.show();
+            if (mToast != null) ToastGuard.showOwn(mToast);
         });
         mHandler.postDelayed(() -> {
             if (mToast != null) mToast.cancel();

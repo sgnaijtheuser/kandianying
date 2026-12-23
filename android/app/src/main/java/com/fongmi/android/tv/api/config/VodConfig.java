@@ -235,12 +235,11 @@ public class VodConfig {
             // 重置加载状态
             isLoading = false;
             
-            // 只调用一次success回调，优先显示通知消息
-            if (!TextUtils.isEmpty(notice)) {
-                App.post(() -> callback.success(notice));
-            } else {
-                App.post(callback::success);
-            }
+            // 公告仅作附加提示，加载完成必须通知 success()，否则带公告的源会一直停在加载中
+            App.post(() -> {
+                if (!TextUtils.isEmpty(notice)) callback.success(notice);
+                callback.success();
+            });
         } catch (Throwable e) {
             Logger.e("Error", e);
             // 重置加载状态

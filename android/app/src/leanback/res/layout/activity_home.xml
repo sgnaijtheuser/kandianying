@@ -495,7 +495,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="方向键选择 · 确认切换 · 返回键关闭"
+                android:text="↑↓ 选择 · ←→ 切换标签 · 返回键关闭"
                 android:textColor="#FF5A5A60"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -901,7 +901,7 @@
     <LinearLayout
         android:id="@+id/bgStatusPill"
         android:layout_width="wrap_content"
-        android:layout_height="24dp"
+        android:layout_height="34dp"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="12dp"
@@ -914,18 +914,21 @@
         android:paddingEnd="10dp"
         android:visibility="gone">
 
-        <ImageView
-            android:id="@+id/bgStatusSpinner"
-            android:layout_width="11dp"
-            android:layout_height="11dp"
-            android:src="@drawable/ic_kdy_spinner" />
+        <com.airbnb.lottie.LottieAnimationView
+            android:id="@+id/bgStatusRun"
+            android:layout_width="53dp"
+            android:layout_height="22dp"
+            app:lottie_autoPlay="true"
+            app:lottie_ignoreDisabledSystemAnimations="true"
+            app:lottie_loop="true"
+            app:lottie_rawRes="@raw/loading_run_small" />
 
         <TextView
             android:id="@+id/bgStatusText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:text="正在初始化..."
+            android:text="同步中..."
             android:textColor="#FFA1A1AA"
             android:textSize="11sp" />
     </LinearLayout>

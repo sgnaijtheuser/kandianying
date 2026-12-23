@@ -6,7 +6,6 @@ import android.content.Context;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
-import android.widget.Toast;
 
 import androidx.viewbinding.ViewBinding;
 
@@ -15,6 +14,7 @@ import com.fongmi.android.tv.databinding.ActivityCrashBinding;
 import com.fongmi.android.tv.databinding.DialogCrashDetailsBinding;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.CrashLogManager;
+import com.fongmi.android.tv.utils.Notify;
 import com.github.catvod.utils.Prefers;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -85,9 +85,9 @@ public class CrashActivity extends BaseActivity {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             ClipData clip = ClipData.newPlainText(getString(R.string.crash_details_title), errorDetails);
             clipboard.setPrimaryClip(clip);
-            Toast.makeText(this, R.string.crash_copy_success, Toast.LENGTH_SHORT).show();
+            Notify.show(R.string.crash_copy_success);
         } catch (Exception e) {
-            Toast.makeText(this, R.string.crash_copy_fail, Toast.LENGTH_SHORT).show();
+            Notify.show(R.string.crash_copy_fail);
         }
     }
 }

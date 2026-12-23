@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.activity;
 
-import android.animation.ObjectAnimator;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -11,7 +10,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
-import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -69,6 +67,7 @@ import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.CloudDriveManager;
 import com.fongmi.android.tv.utils.DiagLogUploader;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
+import com.fongmi.android.tv.utils.DrawerNav;
 import com.fongmi.android.tv.utils.DoubanMetadataHelper;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.ImgUtil;
@@ -113,7 +112,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private boolean mRenderedHistoryTab = false;
     private int mEmptySiteRetries = 0;
     private Clock mClock;
-    private Runnable mPendingTabSwitch;
     private int mOverlaySweepCount = 0;
     private int mAppliedThemeId = -1;
     private boolean mKeepDrawerOpen = false;
@@ -123,6 +121,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private static final long CATEGORY_CACHE_TTL_MS = 5 * 60 * 1000L;
 
     // Drawer states & remote focus restoration
+    private DrawerNav mDrawerNav;
     private boolean mLeftDrawerOpen = false;
     private boolean mLeftTabSites = true; // true = 站源列表 (right tab), false = 数据源节点 (left tab)
     private boolean mRightDrawerOpen = false;
@@ -130,7 +129,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private View mLastFocusedBeforeDrawer;
     private Vod mDetailVod;
     private int mDetailRequestToken = 0;
-    private ObjectAnimator mSpinnerAnim;
     private boolean mHeaderVisible = true;
     private View mLastHeaderFocus;
     private android.animation.ValueAnimator mHeaderAnim;
@@ -160,7 +158,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         Server.get().start();
         App.execute(CloudDriveManager::syncAllToFiles);
         App.execute(Keep::migrateLegacyKeys);
-        setupSpinnerAnim();
         applyCurrentTheme();
         installSpiderOverlayInterceptor();
         DiagLogUploader.trace("HomeActivity.initView");
@@ -175,6 +172,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     protected void initEvent() {
         // Unified Left Source/Node Drawer trigger (Pure Remote D-Pad: BACK closes drawer, no close X button!)
         mBinding.btnSourceDrawer.setOnClickListener(v -> openLeftDrawer(true));
+        mDrawerNav = new DrawerNav(mBinding.leftDrawerPanel, mBinding.tabDrawerNodes, mBinding.tabDrawerSites,
+                mBinding.leftDrawerList, () -> mLeftTabSites, this::switchLeftTab);
         mBinding.leftDrawerOverlay.setOnClickListener(v -> closeLeftDrawer());
         mBinding.tabDrawerSites.setOnClickListener(v -> switchLeftTab(true));
         mBinding.tabDrawerNodes.setOnClickListener(v -> switchLeftTab(false));
@@ -374,20 +373,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     // ==================== TINY BACKGROUND STATUS PILL & SPIDER OVERLAY INTERCEPTOR ====================
 
-    private void setupSpinnerAnim() {
-        mSpinnerAnim = ObjectAnimator.ofFloat(mBinding.bgStatusSpinner, View.ROTATION, 0f, 360f);
-        mSpinnerAnim.setDuration(900);
-        mSpinnerAnim.setRepeatCount(ObjectAnimator.INFINITE);
-        mSpinnerAnim.setInterpolator(new LinearInterpolator());
-    }
-
     private void showBgStatus(String text) {
         App.post(() -> {
             if (isFinishing() || isDestroyed()) return;
             mBinding.bgStatusText.setText(text);
             if (mBinding.bgStatusPill.getVisibility() != View.VISIBLE) {
                 mBinding.bgStatusPill.setVisibility(View.VISIBLE);
-                if (mSpinnerAnim != null && !mSpinnerAnim.isStarted()) mSpinnerAnim.start();
             }
         });
     }
@@ -395,7 +386,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private void hideBgStatus() {
         App.post(() -> {
             if (isFinishing() || isDestroyed()) return;
-            if (mSpinnerAnim != null && mSpinnerAnim.isRunning()) mSpinnerAnim.cancel();
             mBinding.bgStatusPill.setVisibility(View.GONE);
         });
     }
@@ -427,9 +417,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
             @Override
             public void onChildViewRemoved(View parent, View child) {
-                if (Boolean.TRUE.equals(child.getTag(R.id.bgStatusPill))) {
-                    hideBgStatus();
-                }
             }
         });
     }
@@ -462,24 +449,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             if (!(viewsObj instanceof List)) return;
             View ownDecor = getWindow() != null ? getWindow().getDecorView() : null;
             List<?> views = new ArrayList<>((List<?>) viewsObj);
-            boolean anyFound = false;
             for (Object obj : views) {
                 if (!(obj instanceof View)) continue;
                 View winRoot = (View) obj;
                 if (winRoot == ownDecor || isOwnAppView(winRoot) || hasOwnResourceId(winRoot)) continue;
                 String summary = extractOverlayDownloadText(winRoot);
                 if (summary != null) {
-                    anyFound = true;
                     winRoot.setTag(R.id.bgStatusPill, Boolean.TRUE);
                     winRoot.setAlpha(0f);
                     winRoot.setVisibility(View.GONE);
-                    showBgStatus(summary);
-                }
-            }
-            if (!anyFound && mBinding.bgStatusPill.getVisibility() == View.VISIBLE) {
-                CharSequence cur = mBinding.bgStatusText.getText();
-                if (cur != null && cur.toString().startsWith("正在初始化")) {
-                    hideBgStatus();
                 }
             }
         } catch (Throwable ignored) {
@@ -526,7 +504,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             if (summary != null) {
                 child.setTag(R.id.bgStatusPill, Boolean.TRUE);
                 child.setVisibility(View.GONE);
-                showBgStatus(summary);
                 pollInjectedOverlay(child);
             }
         }, 80);
@@ -534,17 +511,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void pollInjectedOverlay(View child) {
         App.post(() -> {
-            if (isFinishing() || isDestroyed() || child.getParent() == null || isOwnAppView(child)) {
-                hideBgStatus();
-                return;
-            }
+            if (isFinishing() || isDestroyed() || child.getParent() == null || isOwnAppView(child)) return;
             if (child.getVisibility() != View.GONE) child.setVisibility(View.GONE);
             String summary = extractOverlayDownloadText(child);
             if (summary != null) {
-                showBgStatus(summary);
                 pollInjectedOverlay(child);
-            } else {
-                hideBgStatus();
             }
         }, 350);
     }
@@ -680,6 +651,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.tvLeftDrawerSub.setText(TextUtils.isEmpty(curNodeName) ? "当前节点：未连接" : curNodeName);
         mBinding.tvLeftDrawerUpdated.setText("上次更新：" + AutoSourceManager.getLastSyncTimeFormatted());
 
+        mBinding.tvLeftDrawerHint.setText(mLeftTabSites ? "↑↓ 选择 · ←→ 切换标签 · 返回键关闭" : "↑↓ 选择 · ←→ 切换标签 · 长按确认设为默认");
         boolean autoMode = TextUtils.isEmpty(AutoSourceManager.getPinnedDefaultUrl());
         mBinding.tvAutoBestLabel.setText(autoMode ? "自动优选 · 开" : "恢复自动优选");
 
@@ -691,10 +663,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void renderDrawerSites() {
+        mDrawerNav.beginRender();
         mBinding.leftDrawerList.removeAllViews();
         List<Site> allSites = VodConfig.get().getSites();
         if (allSites == null || allSites.isEmpty()) {
             addDrawerEmptyHint("当前节点暂无站源，请切到「数据源节点」同步");
+            mDrawerNav.endRender();
             return;
         }
         String nodeUrl = VodConfig.getUrl();
@@ -770,9 +744,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             });
             mBinding.leftDrawerList.addView(row);
         }
+        mDrawerNav.endRender();
     }
 
     private void renderDrawerNodes() {
+        mDrawerNav.beginRender();
         mBinding.leftDrawerList.removeAllViews();
         App.execute(() -> {
             List<Config> configs = Config.getAll(0);
@@ -783,6 +759,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 mBinding.leftDrawerList.removeAllViews();
                 if (configs == null || configs.isEmpty()) {
                     addDrawerEmptyHint("暂无节点，请点击上方「云端同步」");
+                    mDrawerNav.endRender();
                     return;
                 }
                 for (Config cfg : configs) {
@@ -791,6 +768,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     boolean isPinned = cfg.getUrl().equals(pinnedUrl);
                     mBinding.leftDrawerList.addView(buildNodeCard(cfg, isCurrent, isPinned));
                 }
+                mDrawerNav.endRender();
             });
         });
     }
@@ -899,7 +877,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
         // Independent Star-Pin Default Button
         FrameLayout pinBtn = new FrameLayout(this);
-        pinBtn.setFocusable(true);
+        // 遥控器长按节点即可设为默认，按钮本身不占焦点，这样按右键能直接切到站源列表
+        pinBtn.setFocusable(false);
         pinBtn.setClickable(true);
         pinBtn.setBackground(CinemaTheme.glassCircleBg());
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ResUtil.dp2px(32), ResUtil.dp2px(32));
@@ -1611,10 +1590,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             if (orig != null && !orig.isEmpty() && item.getCid() != VodConfig.getCid()) {
                 orig.update();
                 App.post(() -> {
-                    Notify.show("正在切回原片源播放收藏...");
+                    Notify.progress(HomeActivity.this);
                     VodConfig.load(orig, new Callback() {
                         @Override
                         public void success() {
+                            Notify.dismiss();
                             AutoSourceManager.resetFailoverCounter();
                             RefreshEvent.config();
                             RefreshEvent.video();
@@ -1628,6 +1608,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
                         @Override
                         public void error(String msg) {
+                            Notify.dismiss();
                             Notify.show("原节点暂不可用，正在为您全网搜索该片");
                             CollectActivity.start(HomeActivity.this, item.getVodName());
                         }
@@ -1831,7 +1812,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 // First install ever: fetch remote sources first
                 DiagLogUploader.trace("First install bootstrap");
                 AutoSourceManager.bootstrapIfNeeded(false, (count, activeChanged, message) -> {
-                    if (count > 0 && !message.isEmpty()) Notify.show(message);
                     App.execute(() -> {
                         Config w2 = Config.wall();
                         Config l2 = Config.live();
@@ -1869,14 +1849,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private Callback getCallback() {
         return new Callback() {
-            @Override
-            public void success(String result) {
-                // Suppress annoying third-party ad/warning Toasts ("本接口免费分享！切勿上当！")
-                if (!DisplayTextCleaner.isAdToast(result)) {
-                    Notify.show(result);
-                }
-            }
-
             @Override
             public void success() {
                 mEmptySiteRetries = 0;
@@ -1957,10 +1929,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void getVideo() {
-        if (mPendingTabSwitch != null) {
-            App.removeCallbacks(mPendingTabSwitch);
-            mPendingTabSwitch = null;
-        }
         mResult = Result.empty();
         mSiteHasContent = false;
         mSelectedTypeId = "";
@@ -1973,10 +1941,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void loadCategory(String typeId) {
-        if (mPendingTabSwitch != null) {
-            App.removeCallbacks(mPendingTabSwitch);
-            mPendingTabSwitch = null;
-        }
         mSelectedTypeId = typeId;
         // CRITICAL: Update tab active states IN PLACE without removeAllViews() so TV remote focus NEVER jumps!
         updateCategoryTabSelection();
@@ -2107,20 +2071,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         tlp.setMarginEnd(ResUtil.dp2px(6));
         tab.setLayoutParams(tlp);
 
-        // Modern TV UX: moving remote D-Pad focus onto a category tab auto-switches after 220ms (no OK needed!)
-        tab.setOnFocusChangeListener((v, hasFocus) -> {
-            if (hasFocus) {
-                if (mPendingTabSwitch != null) App.removeCallbacks(mPendingTabSwitch);
-                if (!typeId.equals(mSelectedTypeId)) {
-                    mPendingTabSwitch = () -> {
-                        if (!isFinishing() && !isDestroyed() && v.hasFocus() && !typeId.equals(mSelectedTypeId)) {
-                            loadCategory(typeId);
-                        }
-                    };
-                    App.post(mPendingTabSwitch, 220);
-                }
-            }
-        });
+        // 与顶栏按钮一致：方向键只移动焦点，按确认才打开
         tab.setOnClickListener(v -> loadCategory(typeId));
         mBinding.categoryContainer.addView(tab);
     }
@@ -2338,10 +2289,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             if (orig != null && !orig.isEmpty() && item.getCid() != VodConfig.getCid()) {
                 orig.update();
                 App.post(() -> {
-                    Notify.show("正在切回原片源继续播放...");
+                    Notify.progress(HomeActivity.this);
                     VodConfig.load(orig, new Callback() {
                         @Override
                         public void success() {
+                            Notify.dismiss();
                             AutoSourceManager.resetFailoverCounter();
                             RefreshEvent.config();
                             RefreshEvent.video();
@@ -2355,6 +2307,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
                         @Override
                         public void error(String msg) {
+                            Notify.dismiss();
                             Notify.show("原节点暂不可用，正在为您全网搜索该片");
                             CollectActivity.start(HomeActivity.this, item.getVodName());
                         }
@@ -2437,7 +2390,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         }
         if (target != null) {
             setSite(target);
-            Notify.show("已返回影片主页：" + DisplayTextCleaner.cleanName(target.getName()));
             return true;
         }
         return false;
@@ -2450,6 +2402,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             else openLeftDrawer(true);
             return true;
         }
+        if (mLeftDrawerOpen && mDrawerNav.onKey(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
                 && !mHeaderVisible
@@ -2518,7 +2471,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     @Override
     protected void onDestroy() {
-        if (mSpinnerAnim != null) mSpinnerAnim.cancel();
         if (mHeaderAnim != null) mHeaderAnim.cancel();
         WallConfig.get().clear();
         LiveConfig.get().clear();

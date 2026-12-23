@@ -193,7 +193,7 @@
                     android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
-                    android:text="方向键选择 · 确认切换 · 菜单或返回键关闭"
+                    android:text="↑↓ 选择 · ←→ 切换标签 · 返回键关闭"
                     android:textColor="#FF63636B"
                     android:textSize="11sp" />
             </LinearLayout>

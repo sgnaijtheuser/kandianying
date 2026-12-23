@@ -81,6 +81,7 @@ import com.fongmi.android.tv.ui.presenter.QuickPresenter;
 import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
+import com.fongmi.android.tv.utils.DrawerNav;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.CastUtil;
@@ -146,6 +147,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     private View mFocus1;
     private View mFocus2;
     private String tag;
+    private DrawerNav mDrawerNav;
     private boolean mPlayerDrawerOpen = false;
     private boolean mPlayerTabSources = false;
     private boolean mExitDialogShowing = false;
@@ -342,6 +344,8 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
             hideControl();
             openPlayerDrawer(true);
         });
+        mDrawerNav = new DrawerNav(mBinding.playerDrawerPanel, mBinding.tabPlayerDetail, mBinding.tabPlayerSources,
+                mBinding.playerDrawerList, () -> mPlayerTabSources, this::switchPlayerDrawerTab);
         mBinding.playerDrawerOverlay.setOnClickListener(view -> closePlayerDrawer());
         mBinding.tabPlayerDetail.setOnClickListener(view -> switchPlayerDrawerTab(false));
         mBinding.tabPlayerSources.setOnClickListener(view -> switchPlayerDrawerTab(true));
@@ -459,7 +463,6 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
                 // If spider threw a Java exception (e.g. IndexOutOfBoundsException), don't exit — auto-search other working sources!
                 boolean isJavaErr = msg.contains("Exception") || msg.contains("Index:") || msg.contains("Size:");
                 if (isJavaErr) {
-                    Notify.show("当前站无直链，正在全网为您搜源...");
                     setEmpty(false);
                     return;
                 }
@@ -623,7 +626,6 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     private void setEpisodeActivated(Episode item) {
         int flagPosition = getFlagPosition();
         if (shouldEnterFullscreen(item)) return;
-        if (isFullscreen()) Notify.show(getString(R.string.play_ready, item.getName()));
         for (int i = 0; i < mFlagAdapter.size(); i++) ((Flag) mFlagAdapter.get(i)).toggle(flagPosition == i, item);
         mBinding.episode.setSelectedPosition(getEpisodePosition());
         notifyItemChanged(mBinding.episode, mEpisodeAdapter);
@@ -1336,23 +1338,17 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
 
     private void nextParse(int position) {
         Parse parse = (Parse) mParseAdapter.get(position + 1);
-        Notify.show(getString(R.string.play_switch_parse, parse.getName()));
         setParseActivated(parse);
     }
 
     private void nextFlag(int position) {
         Flag flag = (Flag) mFlagAdapter.get(position + 1);
-        Notify.show(getString(R.string.play_switch_flag, flag.getFlag()));
         setFlagActivated(flag);
     }
 
     private void nextSite() {
         if (mQuickAdapter.size() == 0) return;
         Vod item = (Vod) mQuickAdapter.get(0);
-        // 只在真正需要切换时显示提示（即当前站点已经失败的情况下）
-        if (mBroken.contains(getId())) {
-            Notify.show(getString(R.string.play_switch_site, item.getSiteName()));
-        }
         mQuickAdapter.removeItems(0, 1);
         mBroken.add(getId());
         setInitAuto(false);
@@ -1447,7 +1443,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
             return true;
         }
         if (mPlayerDrawerOpen) {
-            return super.dispatchKeyEvent(event);
+            return mDrawerNav.onKey(event) || super.dispatchKeyEvent(event);
         }
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
@@ -1567,6 +1563,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
     }
 
     private void renderPlayerDrawerDetail() {
+        mDrawerNav.beginRender();
         mBinding.playerDrawerList.removeAllViews();
         CinemaTheme.Palette p = CinemaTheme.current();
         android.graphics.Typeface tf = ObsidianDialog.appFont(this);
@@ -1628,9 +1625,11 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
                 mBinding.playerDrawerList.addView(row);
             }
         }
+        mDrawerNav.endRender();
     }
 
     private void renderPlayerDrawerSources() {
+        mDrawerNav.beginRender();
         mBinding.playerDrawerList.removeAllViews();
         CinemaTheme.Palette p = CinemaTheme.current();
         android.graphics.Typeface tf = ObsidianDialog.appFont(this);
@@ -1668,11 +1667,11 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
                         false, tf, () -> {
                             closePlayerDrawer();
                             mDrawerSearching = false;
-                            Notify.show("正在切换片源：" + sName);
                             setSearch(cand);
                         }));
             }
         }
+        mDrawerNav.endRender();
     }
 
     private void addPlayerSectionHeader(String text, CinemaTheme.Palette p, android.graphics.Typeface tf) {

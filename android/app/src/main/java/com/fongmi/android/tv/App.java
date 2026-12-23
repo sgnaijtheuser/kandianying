@@ -20,6 +20,7 @@ import com.fongmi.android.tv.utils.UpdateInstaller;
 import com.fongmi.android.tv.utils.AutoSyncManager;
 import com.fongmi.android.tv.utils.CrashLogManager;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.ToastGuard;
 import com.fongmi.android.tv.utils.WebDAVSyncManager;
 import com.fongmi.hook.Hook;
 import com.github.catvod.Init;
@@ -158,6 +159,7 @@ public static Activity activity() {
         CaocConfig.Builder.create().backgroundMode(CaocConfig.BACKGROUND_MODE_SHOW_CUSTOM).errorActivity(CrashActivity.class).apply();
         CrashLogManager.install(this);
         Notify.createChannel();
+        ToastGuard.install();
 
         initCacheCleaner();
 

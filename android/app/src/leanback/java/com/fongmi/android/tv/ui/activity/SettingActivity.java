@@ -620,11 +620,6 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     private Callback getCallback(int type) {
         return new Callback() {
             @Override
-            public void success(String result) {
-                Notify.show(result);
-            }
-
-            @Override
             public void success() {
                 setConfig(type);
             }
@@ -725,12 +720,10 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     }
 
     private void onVersion(View view) {
-        Notify.show("正在检查最新版本...");
         Updater.get().start(this, true);
     }
 
     private boolean onVersionDev(View view) {
-        Notify.show("正在检查最新版本...");
         Updater.get().start(this, true);
         return true;
     }
