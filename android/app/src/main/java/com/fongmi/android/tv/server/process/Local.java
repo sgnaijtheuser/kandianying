@@ -35,20 +35,20 @@ public class Local implements Process {
 
     @Override
     public NanoHTTPD.Response doResponse(NanoHTTPD.IHTTPSession session, String url, Map<String, String> files) {
-        if (url.startsWith("/file")) return getFile(session.getHeaders(), url);
+        if (url.startsWith("/file")) return getFile(session, url);
         if (url.startsWith("/upload")) return upload(session.getParms(), files);
         if (url.startsWith("/newFolder")) return newFolder(session.getParms());
         if (url.startsWith("/delFolder") || url.startsWith("/delFile")) return delFolder(session.getParms());
         return null;
     }
 
-    private NanoHTTPD.Response getFile(Map<String, String> headers, String path) {
+    private NanoHTTPD.Response getFile(NanoHTTPD.IHTTPSession session, String path) {
         try {
             String relPath = path.substring(5);
             File file = Path.local(relPath);
             if (file.isDirectory()) return getFolder(file);
-            if (file.isFile()) return getFile(headers, file, NanoHTTPD.getMimeTypeForFile(path));
-            String sharedCred = CloudDriveManager.resolveForLocalPath(relPath);
+            if (file.isFile()) return getFile(session.getHeaders(), file, NanoHTTPD.getMimeTypeForFile(path));
+            String sharedCred = !Nano.isLocal(session) ? "" : CloudDriveManager.resolveForLocalPath(relPath);
             if (sharedCred != null && !sharedCred.isEmpty()) return Nano.ok(sharedCred);
             throw new FileNotFoundException();
         } catch (Exception e) {

@@ -9,6 +9,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 统一网盘凭证共享中心（一次绑定，全源自动透传）。
@@ -27,6 +28,10 @@ public class CloudDriveManager {
     public static final String KEY_TIANYI = "kdy_cloud_tianyi";
     public static final String KEY_BAIDU = "kdy_cloud_baidu";
 
+    // 限定为独立的词，避免 validate、quality 或一串数字被误认成网盘凭证
+    private static final Pattern ALI_PATTERN = Pattern.compile("(^|[^a-z])ali([^a-z]|$)|ali(yun|pan|drive|token|cookie|refresh)");
+    private static final Pattern P115_PATTERN = Pattern.compile("(^|[^0-9])115([^0-9]|$)");
+
     private static final String[] QUARK_FILES = {"quark_cookie.txt", "quark.txt", "quark_token.txt"};
     private static final String[] ALI_FILES = {"token.txt", "alitoken.txt", "ali_token.txt", "aliyun_token.txt"};
     private static final String[] UC_FILES = {"uc_cookie.txt", "uc.txt", "uc_token.txt"};
@@ -40,7 +45,9 @@ public class CloudDriveManager {
 
     public static void set(String key, String value) {
         String v = value == null ? "" : value.trim();
+        String old = get(key);
         Prefers.put(key, v);
+        if (v.isEmpty()) removeKeyFiles(key, old);
         syncKeyToFiles(key, v);
     }
 
@@ -80,6 +87,16 @@ public class CloudDriveManager {
                 Path.write(new File(tvDir, fn), value.getBytes(StandardCharsets.UTF_8));
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** 解绑时删除之前同步出去的凭证文件；内容不一致的是片源自己写入的，保留 */
+    private static void removeKeyFiles(String key, String old) {
+        String[] names = filesForKey(key);
+        if (names == null || TextUtils.isEmpty(old)) return;
+        for (String fn : names) {
+            File file = new File(Path.tv(), fn);
+            if (file.isFile() && old.equals(Path.read(file).trim())) file.delete();
         }
     }
 
@@ -134,9 +151,9 @@ public class CloudDriveManager {
         if (TextUtils.isEmpty(rawKey)) return null;
         String k = rawKey.toLowerCase();
         if (k.contains("quark") || k.contains("夸克")) return KEY_QUARK;
-        if (k.contains("ali") || k.contains("aliyun") || k.equals("token") || k.contains("阿里")) return KEY_ALI;
+        if (ALI_PATTERN.matcher(k).find() || k.equals("token") || k.contains("阿里")) return KEY_ALI;
         if (k.contains("uc_cookie") || k.equals("uc") || k.contains("uc_token")) return KEY_UC;
-        if (k.contains("115")) return KEY_115;
+        if (P115_PATTERN.matcher(k).find()) return KEY_115;
         if (k.contains("tianyi") || k.contains("cloud189") || k.contains("天翼")) return KEY_TIANYI;
         if (k.contains("baidu") || k.contains("百度")) return KEY_BAIDU;
         return null;

@@ -585,7 +585,7 @@ public class VideoActivity extends BaseActivity implements CustomKeyDownVod.List
             setQualityVisible(result.getUrl().isMulti());
             mQualityAdapter.addAll(result);
         } catch (Throwable e) {
-            com.fongmi.android.tv.utils.CrashLogManager.recordException(this, "VideoActivity.setPlayer", e);
+            com.fongmi.android.tv.utils.CrashLogManager.recordHandled(this, "VideoActivity.setPlayer", e);
             com.fongmi.android.tv.utils.DiagLogUploader.uploadAsync("play_error", false, null);
             hideProgress();
             showError("播放地址解析失败，按菜单键可切换其他片源");

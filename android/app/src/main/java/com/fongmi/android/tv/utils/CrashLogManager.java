@@ -28,6 +28,7 @@ import java.util.Locale;
 public final class CrashLogManager {
 
     private static final String LOG_FILE = "kdy_crash_logs.txt";
+    private static final String CRASH_PREFIX = "Tag: UncaughtException [";
     private static final int MAX_LOG_BYTES = 180 * 1024;
     private static volatile boolean sInstalled = false;
 
@@ -50,12 +51,21 @@ public final class CrashLogManager {
     }
 
     public static void recordException(Context context, String threadName, Throwable throwable) {
+        record(context, "UncaughtException [" + threadName + "]", throwable);
+    }
+
+    /** 已捕获、未导致闪退的错误：保留在日志里便于排查，但不计入闪退次数 */
+    public static void recordHandled(Context context, String source, Throwable throwable) {
+        record(context, "HandledError [" + source + "]", throwable);
+    }
+
+    private static void record(Context context, String tag, Throwable throwable) {
         if (throwable == null) return;
         StringWriter sw = new StringWriter();
         PrintWriter pw = new PrintWriter(sw);
         throwable.printStackTrace(pw);
         pw.flush();
-        appendEntry(context, "UncaughtException [" + threadName + "]", sw.toString());
+        appendEntry(context, tag, sw.toString());
     }
 
     public static void recordRaw(Context context, String tag, String details) {
@@ -113,11 +123,11 @@ public final class CrashLogManager {
         String logs = getAllLogs();
         if (TextUtils.isEmpty(logs)) return 0;
         int count = 0;
-        int idx = 0;
-        String marker = "========================================";
-        while ((idx = logs.indexOf(marker, idx)) != -1) {
+        // 只统计真正的闪退：已捕获的加载错误（含旧版本记录）和 CrashActivity 的重复记录不算
+        for (String line : logs.split("\n")) {
+            if (!line.startsWith(CRASH_PREFIX)) continue;
+            if (line.contains("[SiteViewModel]") || line.contains("[VideoActivity.setPlayer]")) continue;
             count++;
-            idx += marker.length();
         }
         return count;
     }

@@ -289,7 +289,7 @@ public class SiteViewModel extends ViewModel {
                     Throwable root = e.getCause() != null ? e.getCause() : e;
                     com.fongmi.android.tv.utils.DiagLogUploader.trace("SiteViewModel error: " + root.getClass().getSimpleName() + ": " + root.getMessage());
                     if (!(root instanceof IndexOutOfBoundsException)) {
-                        com.fongmi.android.tv.utils.CrashLogManager.recordException(App.get(), "SiteViewModel", e);
+                        com.fongmi.android.tv.utils.CrashLogManager.recordHandled(App.get(), "SiteViewModel", e);
                     }
                     result.postValue(Result.error(root.getMessage() == null ? "加载失败，请重试" : root.getMessage()));
                 }

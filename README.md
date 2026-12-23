@@ -1,6 +1,6 @@
 # 看电影 (KanDianYing)
 
-专为 **坚果 N3 Ultra** 4K 激光投影仪及大屏电视 / 折叠屏打造的现代化极简影院 APP（基于开源 `XMBOX / FongMi/TV` 引擎深度定制，包名 `com.kandianying.tv`，当前版本 **`v1.5.1`**，仅构建 64 位 `arm64-v8a`）。
+专为 **坚果 N3 Ultra** 4K 激光投影仪及大屏电视 / 折叠屏打造的现代化极简影院 APP（基于开源 `XMBOX / FongMi/TV` 引擎深度定制，包名 `com.kandianying.tv`，当前版本 **`v1.6.3`**，仅构建 64 位 `arm64-v8a`）。
 
 ---
 

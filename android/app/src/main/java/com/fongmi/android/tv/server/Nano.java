@@ -12,6 +12,7 @@ import com.fongmi.android.tv.server.process.Media;
 import com.fongmi.android.tv.server.process.Parse;
 import com.fongmi.android.tv.server.process.Proxy;
 import com.github.catvod.utils.Asset;
+import com.github.catvod.utils.Util;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -42,6 +43,14 @@ public class Nano extends NanoHTTPD {
         process.add(new Media());
         process.add(new Parse());
         process.add(new Proxy());
+    }
+
+    /** 是否为本机（片源爬虫）发起的请求，包括通过本机局域网 IP 访问 */
+    public static boolean isLocal(IHTTPSession session) {
+        String ip = session.getRemoteIpAddress();
+        if (ip == null) return false;
+        if (ip.startsWith("::ffff:")) ip = ip.substring(7);
+        return ip.startsWith("127.") || ip.equals("::1") || ip.equals("0:0:0:0:0:0:0:1") || ip.equals(Util.getIp());
     }
 
     public static Response ok() {

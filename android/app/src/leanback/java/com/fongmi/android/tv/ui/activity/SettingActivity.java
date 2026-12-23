@@ -42,6 +42,7 @@ import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.SiteDialog;
 import com.fongmi.android.tv.ui.dialog.SyncSettingsDialog;
 import com.fongmi.android.tv.server.Server;
+import com.fongmi.android.tv.utils.AppExit;
 import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.CloudDriveManager;
@@ -438,14 +439,7 @@ public class SettingActivity extends BaseActivity implements ConfigCallback, Sit
     }
 
     private void onExitApp(View view) {
-        try {
-            AppDatabase.backup();
-            Server.get().stop();
-            Source.get().exit();
-        } catch (Throwable ignored) {
-        }
-        finishAffinity();
-        android.os.Process.killProcess(android.os.Process.myPid());
+        AppExit.confirm(this);
     }
 
     private void onCloudDrive(View view) {

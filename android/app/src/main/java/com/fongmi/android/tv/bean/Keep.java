@@ -122,6 +122,17 @@ public class Keep {
         return AppDatabase.get().getKeepDao().find(key) != null;
     }
 
+    /** 旧版首页详情抽屉写入的 key 缺少末尾的 cid，与播放页不一致，这里统一补上 */
+    public static void migrateLegacyKeys() {
+        for (Keep item : getVod()) {
+            if (item.getKey().split(AppDatabase.SYMBOL).length != 2) continue;
+            String oldKey = item.getKey();
+            item.setKey(oldKey + AppDatabase.SYMBOL + item.getCid());
+            item.save();
+            AppDatabase.get().getKeepDao().delete(item.getCid(), oldKey);
+        }
+    }
+
     public static void deleteAll() {
         AppDatabase.get().getKeepDao().delete();
     }

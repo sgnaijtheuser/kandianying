@@ -56,13 +56,13 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
 import com.fongmi.android.tv.ui.custom.CustomSelector;
-import com.fongmi.android.tv.ui.dialog.LastWatchToast;
 import com.fongmi.android.tv.ui.dialog.ObsidianDialog;
 import com.fongmi.android.tv.ui.presenter.FuncPresenter;
 import com.fongmi.android.tv.ui.presenter.HeaderPresenter;
 import com.fongmi.android.tv.ui.presenter.HistoryPresenter;
 import com.fongmi.android.tv.ui.presenter.ProgressPresenter;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
+import com.fongmi.android.tv.utils.AppExit;
 import com.fongmi.android.tv.utils.AutoSourceManager;
 import com.fongmi.android.tv.utils.CinemaTheme;
 import com.fongmi.android.tv.utils.Clock;
@@ -94,6 +94,7 @@ import java.util.regex.Pattern;
 public class HomeActivity extends BaseActivity implements VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
     private static final Pattern PERCENT_PATTERN = Pattern.compile("(\\d{1,3})%");
+    private static final Pattern GO_PATTERN = Pattern.compile("(?i)(?<![a-z])go(?![a-z]).*(%|服务|下载|启动|响应|线程)|(下载|启动|等待).*(?<![a-z])go(?![a-z])", Pattern.DOTALL);
     private static final String TYPE_HISTORY = "__HISTORY__";
     public static volatile String sReturnSiteKey = "";
 
@@ -108,6 +109,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private List<History> mCachedHistory = new ArrayList<>();
     private String mSelectedTypeId = "";
     private boolean mHasHomeRecommend = true;
+    private boolean mSiteHasContent = false; // 当前站点本次进入后是否已成功加载过内容
     private boolean mRenderedHistoryTab = false;
     private int mEmptySiteRetries = 0;
     private Clock mClock;
@@ -157,6 +159,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mResult = Result.empty();
         Server.get().start();
         App.execute(CloudDriveManager::syncAllToFiles);
+        App.execute(Keep::migrateLegacyKeys);
         setupSpinnerAnim();
         applyCurrentTheme();
         installSpiderOverlayInterceptor();
@@ -175,12 +178,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.leftDrawerOverlay.setOnClickListener(v -> closeLeftDrawer());
         mBinding.tabDrawerSites.setOnClickListener(v -> switchLeftTab(true));
         mBinding.tabDrawerNodes.setOnClickListener(v -> switchLeftTab(false));
-        mBinding.btnDrawerSync.setOnClickListener(v -> syncRemoteSources());
+        mBinding.btnDrawerSync.setOnClickListener(v -> syncRemoteSources(false));
         mBinding.btnDrawerAutoBest.setOnClickListener(v -> {
             AutoSourceManager.clearPinnedDefault();
             Notify.show("已恢复自动优选模式");
             renderLeftDrawerContent();
-            syncRemoteSources();
+            syncRemoteSources(true);
         });
 
         // Right Movie Detail Drawer actions (Pure Remote D-Pad: BACK closes drawer, no close X button!)
@@ -192,15 +195,16 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.historyDrawerOverlay.setOnClickListener(v -> closeHistoryDrawer());
         mBinding.btnClearAllHistory.setOnClickListener(v -> {
             clearHistory();
-            renderHistoryDrawer();
             Notify.show("已清空观看历史");
         });
 
         // Right Keep / Favorite Drawer actions (Pure Remote D-Pad: BACK closes drawer)
         mBinding.keepDrawerOverlay.setOnClickListener(v -> closeKeepDrawer());
         mBinding.btnClearAllKeep.setOnClickListener(v -> {
-            App.execute(Keep::deleteAll);
-            renderKeepDrawer();
+            App.execute(() -> {
+                Keep.deleteAll();
+                App.post(this::refreshKeepDrawer);
+            });
             Notify.show("已清空收藏");
         });
 
@@ -462,7 +466,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             for (Object obj : views) {
                 if (!(obj instanceof View)) continue;
                 View winRoot = (View) obj;
-                if (winRoot == ownDecor || isOwnAppView(winRoot)) continue;
+                if (winRoot == ownDecor || isOwnAppView(winRoot) || hasOwnResourceId(winRoot)) continue;
                 String summary = extractOverlayDownloadText(winRoot);
                 if (summary != null) {
                     anyFound = true;
@@ -503,6 +507,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 || id == android.R.id.statusBarBackground
                 || id == android.R.id.navigationBarBackground
                 || id == R.id.homeRoot;
+    }
+
+    /** 本应用的页面和弹窗都含有自身资源 ID（0x7f 开头），第三方爬虫注入的窗口没有 */
+    private boolean hasOwnResourceId(View view) {
+        if ((view.getId() >>> 24) == 0x7f) return true;
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) if (hasOwnResourceId(group.getChildAt(i))) return true;
+        return false;
     }
 
     private void inspectInjectedOverlay(View child) {
@@ -547,8 +560,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         }
         String text = sb.toString();
         if (TextUtils.isEmpty(text)) return null;
-        String lower = text.toLowerCase(java.util.Locale.US);
-        boolean isSpiderBanner = lower.contains("go")
+        boolean isSpiderBanner = GO_PATTERN.matcher(text).find()
                 || text.contains("服务响应")
                 || text.contains("正在下载")
                 || text.contains("多线程")
@@ -590,7 +602,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 lock ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS);
     }
 
+    private void rememberFocusBeforeDrawer() {
+        // 从一个抽屉直接切到另一个时，保留最初在主界面的焦点
+        if (mLastFocusedBeforeDrawer == null) mLastFocusedBeforeDrawer = getCurrentFocus();
+    }
+
     private void restoreFocusAfterDrawer() {
+        // 已切换到另一个抽屉时，不能把焦点抢回主界面
+        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
         lockMainCanvasFocus(false);
         if (mLastFocusedBeforeDrawer != null && mLastFocusedBeforeDrawer.isAttachedToWindow()) {
             mLastFocusedBeforeDrawer.requestFocus();
@@ -604,7 +623,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mRightDrawerOpen) closeRightDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
         if (mKeepDrawerOpen) closeKeepDrawer();
-        mLastFocusedBeforeDrawer = getCurrentFocus();
+        rememberFocusBeforeDrawer();
         lockMainCanvasFocus(true);
         mLeftTabSites = showSitesFirst;
         mLeftDrawerOpen = true;
@@ -946,7 +965,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mLeftDrawerOpen) closeLeftDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
         if (mKeepDrawerOpen) closeKeepDrawer();
-        mLastFocusedBeforeDrawer = getCurrentFocus();
+        rememberFocusBeforeDrawer();
         lockMainCanvasFocus(true);
         mDetailVod = item;
         mRightDrawerOpen = true;
@@ -1144,7 +1163,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private String makeKeepKey(Vod item) {
-        return getHome().getKey() + AppDatabase.SYMBOL + item.getVodId();
+        return getHome().getKey() + AppDatabase.SYMBOL + item.getVodId() + AppDatabase.SYMBOL + VodConfig.getCid();
     }
 
     private void refreshDetailKeepIcon(Vod item) {
@@ -1198,7 +1217,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mLeftDrawerOpen) closeLeftDrawer();
         if (mRightDrawerOpen) closeRightDrawer();
         if (mKeepDrawerOpen) closeKeepDrawer();
-        mLastFocusedBeforeDrawer = getCurrentFocus();
+        rememberFocusBeforeDrawer();
         lockMainCanvasFocus(true);
         mHistoryDrawerOpen = true;
         renderHistoryDrawer(true);
@@ -1234,6 +1253,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     restoreFocusAfterDrawer();
                 })
                 .start();
+    }
+
+    private void refreshHistoryDrawer() {
+        if (mHistoryDrawerOpen && !isFinishing() && !isDestroyed()) renderHistoryDrawer();
+    }
+
+    private void refreshKeepDrawer() {
+        if (mKeepDrawerOpen && !isFinishing() && !isDestroyed()) renderKeepDrawer();
     }
 
     private void renderHistoryDrawer() {
@@ -1389,7 +1416,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         });
         row.setOnLongClickListener(v -> {
             onItemDelete(item);
-            renderHistoryDrawer();
             Notify.show("已删除该条观看记录");
             return true;
         });
@@ -1402,7 +1428,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mLeftDrawerOpen) closeLeftDrawer();
         if (mRightDrawerOpen) closeRightDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
-        mLastFocusedBeforeDrawer = getCurrentFocus();
+        rememberFocusBeforeDrawer();
         lockMainCanvasFocus(true);
         mKeepDrawerOpen = true;
         renderKeepDrawer(true);
@@ -1564,8 +1590,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             onKeepItemClick(item);
         });
         row.setOnLongClickListener(v -> {
-            App.execute(item::delete);
-            renderKeepDrawer();
+            App.execute(() -> {
+                item.delete();
+                App.post(this::refreshKeepDrawer);
+            });
             Notify.show("已取消收藏：" + item.getVodName());
             return true;
         });
@@ -1620,9 +1648,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     // ==================== CORE DATA & SOURCE SYNC ====================
 
-    private void syncRemoteSources() {
+    private void syncRemoteSources(boolean preferBest) {
         showBgStatus("同步中...");
-        AutoSourceManager.bootstrapIfNeeded(true, (count, activeChanged, message) -> {
+        AutoSourceManager.bootstrapIfNeeded(true, preferBest, (count, activeChanged, message) -> {
             hideBgStatus();
             if (!message.isEmpty()) Notify.show(message);
             if (mLeftDrawerOpen) renderLeftDrawerContent();
@@ -1677,6 +1705,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 mHomeTypes = new ArrayList<>(result.getTypes());
             }
             if (result == null || result.getList().isEmpty()) {
+                boolean failed = result != null && result.hasMsg();
+                if (mSiteHasContent) {
+                    // 站点本身可用，只是这个分类为空或加载失败：留在原站，不标记失效
+                    Notify.show(failed ? result.getMsg() : "该分类暂无内容");
+                    return;
+                }
                 if (mSelectedTypeId.isEmpty() && !mHomeTypes.isEmpty()) {
                     // Site has categories but NO home recommendation list -> do NOT show a dead "推荐" tab!
                     mHasHomeRecommend = false;
@@ -1685,11 +1719,14 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                     loadCategory(mSelectedTypeId);
                     return;
                 }
-                // Remember empty site so it is filtered out from Left Drawer & Search!
-                if (getHome() != null && !getHome().getKey().isEmpty()) {
+                // Remember empty site so it is filtered out from Left Drawer & Search (timeouts / errors are temporary, don't mark)!
+                if (!failed && getHome() != null && !getHome().getKey().isEmpty()) {
                     DisplayTextCleaner.markSiteEmpty(VodConfig.getUrl(), getHome().getKey());
                 }
                 if (tryNextPlayableSite()) return;
+                if (failed) Notify.show(result.getMsg());
+            } else {
+                mSiteHasContent = true;
             }
             if (mSelectedTypeId.isEmpty()) {
                 mHasHomeRecommend = true;
@@ -1848,7 +1885,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 pickFastInitialSiteIfNeeded();
                 mBinding.progressLayout.showContent();
                 updateTopSourcePill();
-                checkAction(getIntent());
+                // 只处理一次外部打开的链接，避免之后每次切换节点都重复播放
+                Intent intent = getIntent();
+                setIntent(new Intent(HomeActivity.this, HomeActivity.class));
+                checkAction(intent);
                 getHistory();
                 getVideo();
                 setFocus();
@@ -1922,6 +1962,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             mPendingTabSwitch = null;
         }
         mResult = Result.empty();
+        mSiteHasContent = false;
         mSelectedTypeId = "";
         mHasHomeRecommend = true;
         updateTopSourcePill();
@@ -2112,21 +2153,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                         mAdapter.clear();
                     }
                 }
-                checkLastWatchDialog(mCachedHistory);
             });
         });
-    }
-
-    private void checkLastWatchDialog(List<History> items) {
-        if (!items.isEmpty() && App.isAppJustLaunched()) {
-            App.setAppLaunched();
-            try {
-                if (!isFinishing() && !isDestroyed()) {
-                    LastWatchToast.create(this, items.get(0)).show();
-                }
-            } catch (Throwable ignored) {
-            }
-        }
     }
 
     private void setHistoryDelete(boolean delete) {
@@ -2138,7 +2166,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private void clearHistory() {
-        App.execute(() -> AppDatabase.get().getHistoryDao().delete());
+        App.execute(() -> {
+            AppDatabase.get().getHistoryDao().delete();
+            App.post(this::refreshHistoryDrawer);
+        });
         mCachedHistory.clear();
         if (mPresenter != null) mPresenter.setDelete(false);
         mHistoryAdapter.clear();
@@ -2347,6 +2378,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         App.execute(() -> {
             AppDatabase.get().getHistoryDao().delete(item.getCid(), item.getKey());
             AppDatabase.get().getTrackDao().delete(item.getKey());
+            App.post(this::refreshHistoryDrawer);
         });
         mCachedHistory.remove(item);
         mHistoryAdapter.remove(item);
@@ -2479,32 +2511,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
                 revealHeaderAndFocus();
             } else {
                 // Stage 3: HeaderBar visible & focused -> confirm exit
-                showExitDialog();
+                AppExit.confirm(this);
             }
         }
-    }
-
-    private void showExitDialog() {
-        ObsidianDialog.show(
-                this,
-                "退出看电影",
-                "确定要退出应用并关闭后台服务吗？",
-                null,
-                "退出应用",
-                () -> {
-                    try {
-                        AppDatabase.backup();
-                        Server.get().stop();
-                        Source.get().exit();
-                    } catch (Throwable ignored) {
-                    }
-                    finishAffinity();
-                    android.os.Process.killProcess(android.os.Process.myPid());
-                },
-                "取消",
-                null,
-                true
-        );
     }
 
     @Override
@@ -2515,9 +2524,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         LiveConfig.get().clear();
         VodConfig.get().clear();
         OkHttp.get().clear();
-        AppDatabase.backup();
-        Server.get().stop();
-        Source.get().exit();
+        // 主动退出时由 AppExit 统一备份与清理，避免并发写同一个备份文件或在主线程卡住
+        if (!AppExit.isExiting()) {
+            AppDatabase.backup();
+            Server.get().stop();
+            Source.get().exit();
+        }
         super.onDestroy();
     }
 }

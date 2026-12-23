@@ -9,6 +9,7 @@ import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Prefers;
+import com.github.catvod.utils.Util;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ public final class DiagLogUploader {
 
     public static final String PREF_AUTO_SEND = "kdy_auto_send_log";
     public static final String PREF_SERVER_URL = "kdy_log_server_url";
+    private static final String PREF_SENT_CRASH = "kdy_sent_crash_signature";
     public static final String DEFAULT_SERVER_URL = "http://192.168.1.14:8787";
 
     private static final long START_ELAPSED_MS = SystemClock.elapsedRealtime();
@@ -89,7 +91,12 @@ public final class DiagLogUploader {
         if (sSentStartupCrash || !isAutoSendEnabled()) return;
         if (CrashLogManager.getCrashCount() <= 0) return;
         sSentStartupCrash = true;
-        uploadAsync("crash_report", false, null);
+        // 同一批崩溃记录只上传一次，发送成功后才记下，失败则下次启动重试
+        String signature = Util.md5(CrashLogManager.getAllLogs());
+        if (signature.equals(Prefers.getString(PREF_SENT_CRASH, ""))) return;
+        uploadAsync("crash_report", false, (ok, msg) -> {
+            if (ok) Prefers.put(PREF_SENT_CRASH, signature);
+        });
     }
 
     public static void uploadIfSlow(long elapsedMs, String detail) {

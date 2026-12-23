@@ -30,7 +30,7 @@ public class Cache implements Process {
         String key = params.get("key");
         if ("get".equals(action)) {
             String val = Prefers.getString(getKey(rule, key));
-            if (TextUtils.isEmpty(val)) val = CloudDriveManager.resolveForCacheKey(key);
+            if (TextUtils.isEmpty(val) && Nano.isLocal(session)) val = CloudDriveManager.resolveForCacheKey(key);
             return Nano.ok(val);
         }
         if ("set".equals(action)) {

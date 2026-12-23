@@ -101,6 +101,19 @@ public class AutoSourceManager {
      * 注意：此方法内部在后台线程执行数据库读写与网络请求，最终在主线程回调 onReady。
      */
     public static void bootstrapIfNeeded(boolean force, SyncListener listener) {
+        bootstrapIfNeeded(force, false, listener);
+    }
+
+    /** 云端同步的源名称都带地区标签；没有标签的是用户自己添加的，不参与失效判断与自动替换 */
+    private static boolean isAutoSource(Config config) {
+        String name = config.getName() == null ? "" : config.getName();
+        return name.startsWith("[海外直连]") || name.startsWith("[仅国内]") || name.equals("自动精选源");
+    }
+
+    /**
+     * @param preferBest 用户主动选择“恢复自动优选”，即使当前是自己添加的源也切换到最优源
+     */
+    public static void bootstrapIfNeeded(boolean force, boolean preferBest, SyncListener listener) {
         if (!syncing.compareAndSet(false, true)) {
             if (listener != null) App.post(() -> listener.onComplete(0, false, "正在同步最新源..."));
             return;
@@ -124,6 +137,8 @@ public class AutoSourceManager {
                     List<String[]> remoteVods = fetchRemoteVodLines();
                     if (!remoteVods.isEmpty()) {
                         syncedCount = remoteVods.size();
+                        // 网络请求期间用户可能已切换节点，写入前重新读取
+                        currentVod = Config.vod();
                         Set<String> validUrlSet = new HashSet<>();
                         for (int i = remoteVods.size() - 1; i >= 0; i--) {
                             String[] pair = remoteVods.get(i);
@@ -132,7 +147,7 @@ public class AutoSourceManager {
                             DisplayTextCleaner.clearDeadSites(pair[0]);
                             Config.find(pair[0], pair[1], 0).save();
                         }
-                        boolean currentDead = !currentVod.isEmpty() && !validUrlSet.contains(currentVod.getUrl());
+                        boolean currentDead = !currentVod.isEmpty() && isAutoSource(currentVod) && !validUrlSet.contains(currentVod.getUrl());
                         String pinnedUrl = getPinnedDefaultUrl();
                         boolean hasPinned = !TextUtils.isEmpty(pinnedUrl);
                         if (hasPinned) {
@@ -144,11 +159,13 @@ public class AutoSourceManager {
                                     activeChanged = true;
                                 }
                             }
-                        } else if (needBootstrap || force || currentDead) {
+                        } else if (needBootstrap || currentDead || (force && (preferBest || isAutoSource(currentVod)))) {
                             String[] best = remoteVods.get(0);
                             Config.find(best[0], best[1], 0).update();
                             activeChanged = true;
                         }
+                        // 当前源按更新时间判定，新增的云端源时间更新，需把当前源重新置顶，否则下次启动会被换掉
+                        if (!activeChanged && !currentVod.isEmpty()) Config.find(currentVod.getUrl(), 0).update();
                         Prefers.put(PREF_LAST_SYNC, String.valueOf(System.currentTimeMillis()));
                         message = "已自动同步 " + syncedCount + " 个可用影视/网盘源";
                     } else if (force) {
@@ -200,6 +217,12 @@ public class AutoSourceManager {
                 App.post(() -> {
                     Notify.show("当前源失效，已自动切换：" + target.getDesc());
                     VodConfig.load(target, callback);
+                });
+            } else {
+                // 没有可切换的源：停止继续尝试并回报错误，避免界面一直停在加载中
+                App.post(() -> {
+                    failoverCount = MAX_FAILOVER_ATTEMPTS;
+                    callback.error("当前源加载失败，且没有其他可用源");
                 });
             }
         });
