@@ -914,14 +914,11 @@
         android:paddingEnd="10dp"
         android:visibility="gone">
 
-        <com.airbnb.lottie.LottieAnimationView
-            android:id="@+id/bgStatusRun"
-            android:layout_width="53dp"
-            android:layout_height="22dp"
-            app:lottie_autoPlay="true"
-            app:lottie_ignoreDisabledSystemAnimations="true"
-            app:lottie_loop="true"
-            app:lottie_rawRes="@raw/loading_run_small" />
+        <com.fongmi.android.tv.ui.custom.LoadingCatView
+            android:id="@+id/bgStatusCat"
+            android:layout_width="56dp"
+            android:layout_height="24dp"
+            app:loadingSmall="true" />
 
         <TextView
             android:id="@+id/bgStatusText"
