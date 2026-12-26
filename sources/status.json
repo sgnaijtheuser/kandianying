@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2026-12-26 13:17:21",
+  "updated_at": "2026-12-26 20:43:53",
   "vod_total_probed": 43,
-  "vod_working_count": 30,
+  "vod_working_count": 27,
   "live_playlists_working": 32,
-  "live_channels_count": 22169,
-  "unique_live_channels": 19930,
+  "live_channels_count": 22652,
+  "unique_live_channels": 20397,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,7 +22,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 555,
+      "latency_ms": 376,
       "size_bytes": 34070
     },
     {
@@ -32,18 +32,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 112,
-      "latency_ms": 69,
-      "size_bytes": 27765
-    },
-    {
-      "name": "潇洒",
-      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 112,
-      "latency_ms": 82,
-      "size_bytes": 27765
+      "latency_ms": 59,
+      "size_bytes": 27835
     },
     {
       "name": "神秘大佬",
@@ -52,8 +42,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 154,
-      "latency_ms": 103,
+      "latency_ms": 85,
       "size_bytes": 41532
+    },
+    {
+      "name": "潇洒",
+      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 112,
+      "latency_ms": 164,
+      "size_bytes": 27835
     },
     {
       "name": "拾光",
@@ -62,7 +62,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 85,
+      "latency_ms": 88,
       "size_bytes": 108349
     },
     {
@@ -72,7 +72,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1329,
+      "latency_ms": 1192,
       "size_bytes": 34070
     },
     {
@@ -82,7 +82,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1422,
+      "latency_ms": 1314,
       "size_bytes": 34070
     },
     {
@@ -92,7 +92,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 48,
+      "latency_ms": 287,
       "size_bytes": 57874
     },
     {
@@ -102,8 +102,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 1,
-      "latency_ms": 27,
+      "latency_ms": 73,
       "size_bytes": 424
+    },
+    {
+      "name": "荐片",
+      "url": "https://tv.203511.xyz/0821.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 36,
+      "latency_ms": 90,
+      "size_bytes": 13167
     },
     {
       "name": "香雅情 · 影视源",
@@ -112,7 +122,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 67,
-      "latency_ms": 80,
+      "latency_ms": 96,
       "size_bytes": 24889
     },
     {
@@ -122,18 +132,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 144,
+      "latency_ms": 191,
       "size_bytes": 34070
-    },
-    {
-      "name": "荐片",
-      "url": "https://tv.203511.xyz/0821.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 36,
-      "latency_ms": 161,
-      "size_bytes": 13167
     },
     {
       "name": "菜妮丝 · 极速直连",
@@ -142,7 +142,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 242,
+      "latency_ms": 205,
       "size_bytes": 16013
     },
     {
@@ -152,18 +152,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 581,
+      "latency_ms": 372,
       "size_bytes": 34070
     },
     {
-      "name": "uuccc",
-      "url": "http://xn--5mqx81b535a.com/",
+      "name": "饭太硬",
+      "url": "https://qist.wyfc.qzz.io/fty.json",
       "tag": "zoo.ink",
-      "region": "海外直连",
+      "region": "仅国内",
       "verified_jar": true,
-      "site_count": 37,
-      "latency_ms": 1754,
-      "size_bytes": 28809
+      "site_count": 49,
+      "latency_ms": 162,
+      "size_bytes": 11627
     }
   ]
 }
