@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2026-12-26 06:38:26",
+  "updated_at": "2026-12-26 13:17:21",
   "vod_total_probed": 43,
-  "vod_working_count": 32,
-  "live_playlists_working": 10,
-  "live_channels_count": 1795,
-  "unique_live_channels": 1322,
+  "vod_working_count": 30,
+  "live_playlists_working": 32,
+  "live_channels_count": 22169,
+  "unique_live_channels": 19930,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,7 +22,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 470,
+      "latency_ms": 555,
       "size_bytes": 34070
     },
     {
@@ -32,7 +32,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 112,
-      "latency_ms": 78,
+      "latency_ms": 69,
       "size_bytes": 27765
     },
     {
@@ -42,7 +42,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 112,
-      "latency_ms": 102,
+      "latency_ms": 82,
       "size_bytes": 27765
     },
     {
@@ -52,7 +52,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 154,
-      "latency_ms": 124,
+      "latency_ms": 103,
       "size_bytes": 41532
     },
     {
@@ -62,7 +62,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 176,
+      "latency_ms": 85,
       "size_bytes": 108349
     },
     {
@@ -72,7 +72,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1082,
+      "latency_ms": 1329,
       "size_bytes": 34070
     },
     {
@@ -82,18 +82,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1163,
+      "latency_ms": 1422,
       "size_bytes": 34070
-    },
-    {
-      "name": "真心 · 4K网盘",
-      "url": "https://www.252035.xyz/z/FongMi.json",
-      "tag": "4K网盘",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 44,
-      "latency_ms": 575,
-      "size_bytes": 18346
     },
     {
       "name": "OK线路 · 稳定通用",
@@ -102,18 +92,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 361,
+      "latency_ms": 48,
       "size_bytes": 57874
-    },
-    {
-      "name": "荐片",
-      "url": "https://tv.203511.xyz/0821.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 36,
-      "latency_ms": 95,
-      "size_bytes": 13167
     },
     {
       "name": "ok线路2",
@@ -122,18 +102,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 1,
-      "latency_ms": 101,
+      "latency_ms": 27,
       "size_bytes": 424
-    },
-    {
-      "name": "菜妮丝 · 极速直连",
-      "url": "https://tv.xn--yhqu5zs87a.top",
-      "tag": "直连",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 37,
-      "latency_ms": 125,
-      "size_bytes": 16013
     },
     {
       "name": "香雅情 · 影视源",
@@ -142,7 +112,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 67,
-      "latency_ms": 268,
+      "latency_ms": 80,
       "size_bytes": 24889
     },
     {
@@ -152,8 +122,28 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 493,
+      "latency_ms": 144,
       "size_bytes": 34070
+    },
+    {
+      "name": "荐片",
+      "url": "https://tv.203511.xyz/0821.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 36,
+      "latency_ms": 161,
+      "size_bytes": 13167
+    },
+    {
+      "name": "菜妮丝 · 极速直连",
+      "url": "https://tv.xn--yhqu5zs87a.top",
+      "tag": "直连",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 37,
+      "latency_ms": 242,
+      "size_bytes": 16013
     },
     {
       "name": "牛二",
@@ -162,8 +152,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 499,
+      "latency_ms": 581,
       "size_bytes": 34070
+    },
+    {
+      "name": "uuccc",
+      "url": "http://xn--5mqx81b535a.com/",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 37,
+      "latency_ms": 1754,
+      "size_bytes": 28809
     }
   ]
 }
