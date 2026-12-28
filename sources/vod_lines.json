@@ -2,51 +2,115 @@
   "urls": [
     {
       "url": "https://9280.kstore.vip/newwex.json",
-      "name": "[海外直连] 王二小 · 4K网盘 · 99站 (734ms)"
+      "name": "[海外直连] 王二小 · 4K网盘 · 99站 (550ms)"
+    },
+    {
+      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json",
+      "name": "[海外直连] 潇洒 · 111站 (75ms)"
+    },
+    {
+      "url": "https://g.33445500.xyz/https://raw.githubusercontent.com/qist/tvbox/refs/heads/master/xiaosa/api.json",
+      "name": "[海外直连] 潇洒Github备用 · 111站 (120ms)"
+    },
+    {
+      "url": "https://g.33445500.xyz/https://raw.githubusercontent.com/qist/tvbox/refs/heads/master/jsm.json",
+      "name": "[海外直连] 神秘大佬 · 153站 (234ms)"
+    },
+    {
+      "url": "https://gh-proxy.com/https://raw.githubusercontent.com/xmbjm/svip/refs/heads/main/svip.json",
+      "name": "[海外直连] 拾光 · 246站 (105ms)"
+    },
+    {
+      "url": "http://tv.999888987.xyz",
+      "name": "[海外直连] 王二小放牛娃 · 99站 (1871ms)"
+    },
+    {
+      "url": "http://tvbox.xn--4kq62z5rby2qupq9ub.top/",
+      "name": "[海外直连] 王二小接口 · 99站 (1899ms)"
     },
     {
       "url": "https://www.252035.xyz/z/FongMi.json",
-      "name": "[海外直连] 真心 · 4K网盘 · 44站 (708ms)"
+      "name": "[海外直连] 真心 · 4K网盘 · 44站 (557ms)"
     },
     {
       "url": "https://raw.liucn.cc/box/m.json",
-      "name": "[海外直连] OK线路 · 稳定通用 · 234站 (490ms)"
+      "name": "[海外直连] OK线路 · 稳定通用 · 234站 (413ms)"
+    },
+    {
+      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
+      "name": "[海外直连] ok线路2 · 1站 (111ms)"
     },
     {
       "url": "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
-      "name": "[海外直连] 香雅情 · 影视源 · 67站 (11ms)"
+      "name": "[海外直连] 香雅情 · 影视源 · 67站 (130ms)"
+    },
+    {
+      "url": "https://tv.203511.xyz/0821.json",
+      "name": "[海外直连] 荐片 · 36站 (207ms)"
     },
     {
       "url": "https://tv.xn--yhqu5zs87a.top",
-      "name": "[海外直连] 菜妮丝 · 极速直连 · 37站 (374ms)"
+      "name": "[海外直连] 菜妮丝 · 极速直连 · 37站 (258ms)"
+    },
+    {
+      "url": "https://9280.kstore.space/newwex.json",
+      "name": "[海外直连] 牛二 · 99站 (546ms)"
+    },
+    {
+      "url": "https://qist.wyfc.qzz.io/fty.json",
+      "name": "[仅国内] 饭太硬 · 49站 (136ms)"
     },
     {
       "url": "http://xhztv.top/xhz",
-      "name": "[仅国内] 小盒子 · 综合线路 · 123站 (355ms)"
+      "name": "[仅国内] 小盒子 · 综合线路 · 123站 (199ms)"
     },
     {
       "url": "http://肥猫.net/",
-      "name": "[仅国内] 肥猫 · 热门线路 · 43站 (690ms)"
+      "name": "[仅国内] 肥猫 · 热门线路 · 43站 (490ms)"
+    },
+    {
+      "url": "http://124.223.214.31:8/api.json",
+      "name": "[仅国内] my interface · 65站 (550ms)"
+    },
+    {
+      "url": "http://47.96.82.41:5188/api.json",
+      "name": "[仅国内] 软件内置源 · 65站 (568ms)"
+    },
+    {
+      "url": "https://6800.kstore.vip/fish.json",
+      "name": "[仅国内] 摸鱼儿 · 100站 (638ms)"
     },
     {
       "url": "https://tv.nxog.top/m/111.php?ou=公众号欧歌app&mz=index&jar=index&123&b=tv",
-      "name": "[仅国内] 欧歌 · 综合线路 · 12站 (1822ms)"
+      "name": "[仅国内] 欧歌 · 综合线路 · 12站 (710ms)"
+    },
+    {
+      "url": "https://www.iyouhun.com/tv/wex",
+      "name": "[仅国内] 新接口 · 99站 (955ms)"
     },
     {
       "url": "http://我不是.摸鱼儿.top",
-      "name": "[仅国内] 摸鱼儿 · 精选线路 · 100站 (2603ms)"
+      "name": "[仅国内] 摸鱼儿 · 精选线路 · 100站 (1258ms)"
+    },
+    {
+      "url": "http://www.xn--sss604efuw.net/tv",
+      "name": "[海外直连] sss公用源 (32ms)"
     },
     {
       "url": "https://raw.githubusercontent.com/yoursmile66/TVBox/main/XC.json",
-      "name": "[海外直连] 南风 · 影视源 (38ms)"
+      "name": "[海外直连] 南风 · 影视源 (34ms)"
+    },
+    {
+      "url": "https://fty.888484.xyz/tv",
+      "name": "[仅国内] 饭太硬备用 (418ms)"
     },
     {
       "url": "http://www.饭太硬.net/tv",
-      "name": "[仅国内] 饭太硬 · 综合优选 (627ms)"
+      "name": "[仅国内] 饭太硬 · 综合优选 (633ms)"
     },
     {
       "url": "https://jihulab.com/ymz1231/xymz/-/raw/main/ymshaoer",
-      "name": "[仅国内] 少儿频道 · 启蒙教育 (660ms)"
+      "name": "[仅国内] 少儿频道 · 启蒙教育 (681ms)"
     }
   ]
 }
