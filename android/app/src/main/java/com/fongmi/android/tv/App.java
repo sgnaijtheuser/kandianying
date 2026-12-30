@@ -19,6 +19,7 @@ import com.fongmi.android.tv.utils.CacheCleaner;
 import com.fongmi.android.tv.utils.UpdateInstaller;
 import com.fongmi.android.tv.utils.AutoSyncManager;
 import com.fongmi.android.tv.utils.CrashLogManager;
+import com.fongmi.android.tv.utils.NoticeGuard;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ToastGuard;
 import com.fongmi.android.tv.utils.WebDAVSyncManager;
@@ -167,6 +168,7 @@ public static Activity activity() {
             @Override
             public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
                 activityCount++;
+                NoticeGuard.watch(activity);
             }
 
             @Override

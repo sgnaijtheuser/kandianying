@@ -22,9 +22,8 @@ import com.github.catvod.utils.Logger;
  */
 public class LoadingCatView extends AppCompatImageView {
 
-    private static final int WIDTH = 364;
-    private static final int HEIGHT = 168;
-    private static final float MAX_RATIO = 0.62f;
+    private static final int WIDTH = 300;
+    private static final int HEIGHT = 138;
 
     public LoadingCatView(@NonNull Context context) {
         this(context, null);
@@ -54,14 +53,16 @@ public class LoadingCatView extends AppCompatImageView {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             return;
         }
-        // 全屏时用完整尺寸，小窗口和弹窗里按可用空间等比缩小
-        float scale = Math.min(limit(widthMeasureSpec, ResUtil.dp2px(WIDTH)), limit(heightMeasureSpec, ResUtil.dp2px(HEIGHT)));
-        setMeasuredDimension(Math.round(ResUtil.dp2px(WIDTH) * scale), Math.round(ResUtil.dp2px(HEIGHT) * scale));
+        // 所有页面统一用同一尺寸，只有实在放不下时才等比缩小，避免溢出
+        int width = ResUtil.dp2px(WIDTH);
+        int height = ResUtil.dp2px(HEIGHT);
+        float scale = Math.min(limit(widthMeasureSpec, width), limit(heightMeasureSpec, height));
+        setMeasuredDimension(Math.round(width * scale), Math.round(height * scale));
     }
 
     private float limit(int spec, int desired) {
         if (MeasureSpec.getMode(spec) == MeasureSpec.UNSPECIFIED) return 1f;
-        return Math.min(1f, MeasureSpec.getSize(spec) * MAX_RATIO / desired);
+        return Math.min(1f, (float) MeasureSpec.getSize(spec) / desired);
     }
 
     @Override
