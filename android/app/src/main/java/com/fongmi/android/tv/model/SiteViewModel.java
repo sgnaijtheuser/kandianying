@@ -19,10 +19,12 @@ import com.fongmi.android.tv.bean.Url;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.exception.ExtractException;
 import com.fongmi.android.tv.player.Source;
+import com.fongmi.android.tv.utils.LoadStatus;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Sniffer;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.crawler.SpiderNull;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Trans;
 import com.github.catvod.utils.Util;
@@ -61,54 +63,84 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void homeContent() {
-        execute(result, () -> {
-            Site site = VodConfig.get().getHome();
-            if (site.getType() == 3) {
-                Spider spider = site.recent().spider();
-                String homeContent = spider.homeContent(true);
-                SpiderDebug.log(homeContent);
-                Result result = Result.fromJson(homeContent);
-                if (!result.getList().isEmpty()) return result;
-                String homeVideoContent = spider.homeVideoContent();
-                SpiderDebug.log(homeVideoContent);
-                result.setList(Result.fromJson(homeVideoContent).getList());
-                return result;
-            } else if (site.getType() == 4) {
-                ArrayMap<String, String> params = new ArrayMap<>();
-                params.put("filter", "true");
-                String homeContent = call(site.fetchExt(), params);
-                SpiderDebug.log(homeContent);
-                return Result.fromJson(homeContent);
-            } else {
-                Response response = OkHttp.newCall(site.getApi(), site.getHeaders()).execute();
-                String homeContent = response.body().string();
-                SpiderDebug.log(homeContent);
-                response.close();
-                return fetchPic(site, Result.fromType(site.getType(), homeContent));
-            }
-        });
+        homeContent(Constant.TIMEOUT_VOD);
+    }
+
+    public void homeContent(long timeout) {
+        execute(result, () -> fetchHome(VodConfig.get().getHome(), true), timeout, true);
     }
 
     public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend) {
-        execute(result, () -> {
-            Site site = VodConfig.get().getSite(key);
-            if (site.getType() == 3) {
-                Spider spider = site.recent().spider();
-                String categoryContent = spider.categoryContent(tid, page, filter, extend);
-                SpiderDebug.log(categoryContent);
-                return Result.fromJson(categoryContent);
-            } else {
-                ArrayMap<String, String> params = new ArrayMap<>();
-                if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
-                if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
-                params.put("ac", site.getType() == 0 ? "videolist" : "detail");
-                params.put("t", tid);
-                params.put("pg", page);
-                String categoryContent = call(site, params);
-                SpiderDebug.log(categoryContent);
-                return Result.fromType(site.getType(), categoryContent);
-            }
-        });
+        categoryContent(key, tid, page, filter, extend, Constant.TIMEOUT_VOD);
+    }
+
+    public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend, long timeout) {
+        execute(result, () -> fetchCategory(VodConfig.get().getSite(key), tid, page, filter, extend, true), timeout, true);
+    }
+
+    /** 取消正在进行的请求，结果不再回调 */
+    public void cancel() {
+        if (executor != null) executor.shutdownNow();
+        executor = null;
+    }
+
+    /**
+     * 读取站源首页。
+     *
+     * @param foreground 用户正在打开（true）还是后台检测（false）；后台检测不影响当前站源，也不更新进度文字
+     */
+    public static Result fetchHome(Site site, boolean foreground) throws Exception {
+        if (site.getType() == 3) {
+            if (foreground) LoadStatus.step("正在启动站源插件");
+            Spider spider = getSpider(site, foreground);
+            if (foreground) LoadStatus.step("正在获取首页内容");
+            String homeContent = spider.homeContent(true);
+            SpiderDebug.log(homeContent);
+            Result result = Result.fromJson(homeContent);
+            if (!result.getList().isEmpty()) return result;
+            if (foreground) LoadStatus.step("正在获取推荐影片");
+            String homeVideoContent = spider.homeVideoContent();
+            SpiderDebug.log(homeVideoContent);
+            result.setList(Result.fromJson(homeVideoContent).getList());
+            return result;
+        } else if (site.getType() == 4) {
+            ArrayMap<String, String> params = new ArrayMap<>();
+            params.put("filter", "true");
+            String homeContent = call(site.fetchExt(), params);
+            SpiderDebug.log(homeContent);
+            return Result.fromJson(homeContent);
+        } else {
+            Response response = OkHttp.newCall(site.getApi(), site.getHeaders()).execute();
+            String homeContent = response.body().string();
+            SpiderDebug.log(homeContent);
+            response.close();
+            return fetchPic(site, Result.fromType(site.getType(), homeContent));
+        }
+    }
+
+    public static Result fetchCategory(Site site, String tid, String page, boolean filter, HashMap<String, String> extend, boolean foreground) throws Exception {
+        if (site.getType() == 3) {
+            String categoryContent = getSpider(site, foreground).categoryContent(tid, page, filter, extend);
+            SpiderDebug.log(categoryContent);
+            return Result.fromJson(categoryContent);
+        } else {
+            ArrayMap<String, String> params = new ArrayMap<>();
+            if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
+            if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
+            params.put("ac", site.getType() == 0 ? "videolist" : "detail");
+            params.put("t", tid);
+            params.put("pg", page);
+            String categoryContent = call(site, params);
+            SpiderDebug.log(categoryContent);
+            return Result.fromType(site.getType(), categoryContent);
+        }
+    }
+
+    private static Spider getSpider(Site site, boolean foreground) throws IOException {
+        Spider spider = foreground ? site.recent().spider() : site.spider();
+        // 插件没加载成功时会得到空实现，按失败处理，不要误当成“没内容”
+        if (spider instanceof SpiderNull) throw new IOException("站源插件加载失败");
+        return spider;
     }
 
     public void detailContent(String key, String id) {
@@ -238,7 +270,7 @@ public class SiteViewModel extends ViewModel {
         });
     }
 
-    private String call(Site site, ArrayMap<String, String> params) throws IOException {
+    private static String call(Site site, ArrayMap<String, String> params) throws IOException {
         if (!site.getExt().isEmpty()) params.put("extend", site.getExt());
         Call get = OkHttp.newCall(site.getApi(), site.getHeaders(), params);
         Call post = OkHttp.newCall(site.getApi(), site.getHeaders(), OkHttp.toBody(params));
@@ -248,7 +280,7 @@ public class SiteViewModel extends ViewModel {
         return result;
     }
 
-    private Result fetchPic(Site site, Result result) throws Exception {
+    private static Result fetchPic(Site site, Result result) throws Exception {
         if (site.getType() > 2 || result.getList().isEmpty() || !result.getList().get(0).getVodPic().isEmpty()) return result;
         ArrayList<String> ids = new ArrayList<>();
         if (site.getCategories().isEmpty()) for (Vod item : result.getList()) ids.add(item.getVodId());
@@ -270,6 +302,11 @@ public class SiteViewModel extends ViewModel {
     }
 
     private void execute(MutableLiveData<Result> result, Callable<Result> callable) {
+        execute(result, callable, Constant.TIMEOUT_VOD, false);
+    }
+
+    /** @param latest 只接收最新一次请求的结果；已被取消或取代的请求即使刚好完成也会丢弃，避免分类之间串内容 */
+    private void execute(MutableLiveData<Result> result, Callable<Result> callable, long timeout, boolean latest) {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         ExecutorService previous = executor;
         executor = pool;
@@ -277,13 +314,13 @@ public class SiteViewModel extends ViewModel {
         pool.execute(() -> {
             try {
                 if (Thread.interrupted()) return;
-                result.postValue(pool.submit(callable).get(Constant.TIMEOUT_VOD, TimeUnit.MILLISECONDS));
+                post(result, pool.submit(callable).get(timeout, TimeUnit.MILLISECONDS), latest ? pool : null);
             } catch (Throwable e) {
                 if (e instanceof InterruptedException || Thread.interrupted()) return;
                 if (e.getCause() instanceof ExtractException) {
-                    result.postValue(Result.error(e.getCause().getMessage()));
+                    post(result, Result.error(e.getCause().getMessage()), latest ? pool : null);
                 } else if (e instanceof java.util.concurrent.TimeoutException) {
-                    result.postValue(Result.error("加载超时，请重试"));
+                    post(result, Result.error("加载超时，请重试"), latest ? pool : null);
                 } else {
                     Logger.e("Error", e);
                     Throwable root = e.getCause() != null ? e.getCause() : e;
@@ -291,9 +328,16 @@ public class SiteViewModel extends ViewModel {
                     if (!(root instanceof IndexOutOfBoundsException)) {
                         com.fongmi.android.tv.utils.CrashLogManager.recordHandled(App.get(), "SiteViewModel", e);
                     }
-                    result.postValue(Result.error(root.getMessage() == null ? "加载失败，请重试" : root.getMessage()));
+                    post(result, Result.error(root.getMessage() == null ? "加载失败，请重试" : root.getMessage()), latest ? pool : null);
                 }
             }
+        });
+    }
+
+    private void post(MutableLiveData<Result> target, Result value, ExecutorService owner) {
+        if (owner == null) target.postValue(value);
+        else App.post(() -> {
+            if (owner == executor) target.setValue(value);
         });
     }
 

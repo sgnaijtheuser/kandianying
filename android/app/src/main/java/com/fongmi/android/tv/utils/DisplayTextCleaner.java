@@ -5,12 +5,7 @@ import android.text.TextUtils;
 
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
-import com.github.catvod.utils.Prefers;
-import com.github.catvod.utils.Util;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -86,31 +81,12 @@ public class DisplayTextCleaner {
                 || combined.contains("受骗购买");
     }
 
-    private static String deadKey(String nodeUrl) {
-        return "kdy_dead_sites_" + Util.md5(nodeUrl == null ? "" : nodeUrl);
-    }
-
-    public static void markSiteEmpty(String nodeUrl, String siteKey) {
-        if (TextUtils.isEmpty(nodeUrl) || TextUtils.isEmpty(siteKey)) return;
-        String pref = deadKey(nodeUrl);
-        Set<String> set = new HashSet<>();
-        String cur = Prefers.getString(pref, "");
-        if (!cur.isEmpty()) set.addAll(Arrays.asList(cur.split(",")));
-        set.add(siteKey);
-        Prefers.put(pref, TextUtils.join(",", set));
-    }
-
-    public static boolean isSiteMarkedEmpty(String nodeUrl, String siteKey) {
-        if (TextUtils.isEmpty(nodeUrl) || TextUtils.isEmpty(siteKey)) return false;
-        String cur = Prefers.getString(deadKey(nodeUrl), "");
-        if (cur.isEmpty()) return false;
-        for (String s : cur.split(",")) if (siteKey.equals(s)) return true;
-        return false;
-    }
-
-    public static void clearDeadSites(String nodeUrl) {
-        if (TextUtils.isEmpty(nodeUrl)) return;
-        Prefers.put(deadKey(nodeUrl), "");
+    /** 扫码 / 填 Token 的配置类站源：不是影片内容，也不能在后台自动打开 */
+    public static boolean isConfigSite(Site site) {
+        if (site == null) return false;
+        String name = site.getName();
+        String api = site.getApi();
+        return api.contains("KungFu404") || api.contains("Config") || name.contains("配置") || name.contains("Token") || name.contains("扫码");
     }
 
     public static boolean isAdToast(String msg) {

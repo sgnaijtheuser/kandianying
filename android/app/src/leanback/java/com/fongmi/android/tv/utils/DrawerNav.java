@@ -20,6 +20,7 @@ public final class DrawerNav {
     private final ViewGroup list;
     private final BooleanSupplier rightActive;
     private final Consumer<Boolean> switcher;
+    private boolean alwaysEnter;
     private boolean enterList;
     private int restore = -1;
 
@@ -34,6 +35,18 @@ public final class DrawerNav {
         this.list = list;
         this.rightActive = rightActive;
         this.switcher = switcher;
+    }
+
+    /** 切换标签后总是直接定位到列表里当前选中的那一项 */
+    public DrawerNav alwaysEnter() {
+        alwaysEnter = true;
+        return this;
+    }
+
+    /** 抽屉刚打开时调用：定位到当前选中的一项；列表还没加载好则等 endRender 再定位 */
+    public void enterCurrent() {
+        if (list.getChildCount() == 0) enterList = true;
+        else focusCurrent();
     }
 
     /** 抽屉打开时先交给这里处理，返回 true 表示已消费 */
@@ -66,7 +79,7 @@ public final class DrawerNav {
         if (!onTab && FocusFinder.getInstance().findNextFocus((ViewGroup) focus.getParent(), focus, direction) != null) return false;
         boolean right = direction == View.FOCUS_RIGHT;
         if (repeat || right == rightActive.getAsBoolean()) return true;
-        enterList = focusedIndex() >= 0;
+        enterList = alwaysEnter || focusedIndex() >= 0;
         restore = -1;
         (right ? rightTab : leftTab).requestFocus();
         switcher.accept(right);
@@ -95,9 +108,32 @@ public final class DrawerNav {
     private void focusCurrent() {
         for (int i = 0; i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
-            if (child.isFocusable() && child.isSelected() && child.requestFocus()) return;
+            if (child.isFocusable() && child.isSelected() && child.requestFocus()) {
+                revealFrom(child);
+                return;
+            }
         }
         focusNear(0);
+    }
+
+    /** 把这一项滚到靠近顶部的位置（上方留一行），方便继续往下看 */
+    private void revealFrom(View child) {
+        View scroll = (View) list.getParent();
+        Runnable action = () -> {
+            if (child.getParent() == list) scroll.scrollTo(0, Math.max(0, child.getTop() - child.getHeight()));
+        };
+        if (child.getHeight() > 0 && !list.isLayoutRequested()) {
+            action.run();
+            return;
+        }
+        // 列表刚填充还没有布局，等布局完成后再滚动
+        list.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                list.removeOnLayoutChangeListener(this);
+                scroll.post(action);
+            }
+        });
     }
 
     private void focusNear(int index) {

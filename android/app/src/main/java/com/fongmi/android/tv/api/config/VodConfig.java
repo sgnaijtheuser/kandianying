@@ -15,7 +15,9 @@ import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Rule;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.utils.LoadStatus;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.SiteHealth;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.net.OkHttp;
@@ -171,6 +173,7 @@ public class VodConfig {
         if (this.flags != null) this.flags.clear();
         if (this.parses != null) this.parses.clear();
         this.loadLive = true;
+        SiteHealth.stop();
         BaseLoader.get().clear();
         return this;
     }
@@ -182,6 +185,7 @@ public class VodConfig {
     private void loadConfig(Callback callback) {
         try {
             OkHttp.cancel("vod");
+            LoadStatus.step("正在下载节点配置");
             checkJson(Json.parse(Decoder.getJson(UrlUtil.convert(config.getUrl()), "vod")).getAsJsonObject(), callback);
         } catch (Throwable e) {
             if (TextUtils.isEmpty(config.getUrl())) {
@@ -205,6 +209,7 @@ public class VodConfig {
 
     private void checkJson(JsonObject object, Callback callback) {
         if (object.has("msg")) {
+            isLoading = false;
             App.post(() -> callback.error(object.get("msg").getAsString()));
         } else if (object.has("urls")) {
             parseDepot(object, callback);
@@ -255,12 +260,14 @@ public class VodConfig {
         }
         String spider = Json.safeString(object, "spider");
         try {
+            LoadStatus.step("正在下载片源插件");
             BaseLoader.get().parseJar(spider, true);
         } catch (Throwable e) {
             android.util.Log.e("VodConfig", "Failed to parse spider jar: " + spider, e);
             Logger.e("Error", e);
         }
         
+        LoadStatus.step("正在读取站源列表");
         for (JsonElement element : Json.safeListElement(object, "sites")) {
             try {
                 Site site = Site.objectFrom(element);

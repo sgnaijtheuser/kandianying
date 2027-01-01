@@ -50,6 +50,8 @@ public class AutoSourceManager {
 
     private static final String PREF_LAST_SYNC = "kdy_last_source_sync_ms";
     private static final String PREF_PINNED_DEFAULT = "kdy_pinned_default_url";
+    private static final String PREF_NODE_ORDER = "kdy_node_order";
+    private static final String PREF_CLOUD_URLS = "kdy_cloud_urls";
     private static final long SYNC_INTERVAL_MS = 4 * 60 * 60 * 1000L; // 4 hours
     private static final int MAX_FAILOVER_ATTEMPTS = 3;
 
@@ -143,10 +145,11 @@ public class AutoSourceManager {
                         for (int i = remoteVods.size() - 1; i >= 0; i--) {
                             String[] pair = remoteVods.get(i);
                             validUrlSet.add(pair[0]);
-                            // Clear temporary empty-site marks on every node update so recovered sites come back!
-                            DisplayTextCleaner.clearDeadSites(pair[0]);
+                            // 手动同步时清掉检测结果，所有站源重新检测；平时每 24 小时自动复查
+                            if (force) SiteHealth.clear(pair[0]);
                             Config.find(pair[0], pair[1], 0).save();
                         }
+                        Prefers.put(PREF_CLOUD_URLS, TextUtils.join("\n", validUrlSet));
                         boolean currentDead = !currentVod.isEmpty() && isAutoSource(currentVod) && !validUrlSet.contains(currentVod.getUrl());
                         String pinnedUrl = getPinnedDefaultUrl();
                         boolean hasPinned = !TextUtils.isEmpty(pinnedUrl);
@@ -195,6 +198,31 @@ public class AutoSourceManager {
     }
 
     /**
+     * 节点列表的显示顺序：位置固定，不随使用时间变化，新节点排在最后；
+     * 云端已经剔除的失效节点不再显示（正在使用和设为默认的除外）。需在后台线程调用。
+     */
+    public static List<Config> getNodes() {
+        List<Config> all = Config.getAll(0);
+        // 首次使用时按入库顺序排列，云端同步是倒序写入的，编号越大越靠前
+        all.sort((a, b) -> Integer.compare(b.getId(), a.getId()));
+        List<String> order = new ArrayList<>();
+        for (String url : Prefers.getString(PREF_NODE_ORDER, "").split("\n")) if (!url.isEmpty()) order.add(url);
+        List<Config> sorted = new ArrayList<>();
+        for (String url : order) for (Config item : all) if (url.equals(item.getUrl())) sorted.add(item);
+        for (Config item : all) if (!item.isEmpty() && !order.contains(item.getUrl())) sorted.add(item);
+        List<String> urls = new ArrayList<>();
+        for (Config item : sorted) urls.add(item.getUrl());
+        if (!urls.equals(order)) Prefers.put(PREF_NODE_ORDER, TextUtils.join("\n", urls));
+
+        Set<String> cloud = new HashSet<>(java.util.Arrays.asList(Prefers.getString(PREF_CLOUD_URLS, "").split("\n")));
+        cloud.remove("");
+        if (cloud.isEmpty()) return sorted;
+        String current = VodConfig.getUrl();
+        sorted.removeIf(item -> isAutoSource(item) && !cloud.contains(item.getUrl()) && !item.getUrl().equals(current) && !isPinnedDefault(item.getUrl()));
+        return sorted;
+    }
+
+    /**
      * 当前源加载失败时，自动切换到本地已同步列表中的下一个可用源（最多自动尝试 3 次）。
      */
     public static boolean tryFailover(Callback callback) {
@@ -204,7 +232,7 @@ public class AutoSourceManager {
         failoverCount++;
 
         App.execute(() -> {
-            List<Config> all = Config.getAll(0);
+            List<Config> all = getNodes();
             Config next = null;
             for (Config c : all) {
                 if (c != null && !c.isEmpty() && !failedUrlsInSession.contains(c.getUrl())) {

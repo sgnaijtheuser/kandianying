@@ -27,12 +27,14 @@ public class JarLoader {
     private final ConcurrentHashMap<String, DexClassLoader> loaders;
     private final ConcurrentHashMap<String, Method> methods;
     private final ConcurrentHashMap<String, Spider> spiders;
+    private final ConcurrentHashMap<String, Object> locks;
     private String recent;
 
     public JarLoader() {
         loaders = new ConcurrentHashMap<>();
         methods = new ConcurrentHashMap<>();
         spiders = new ConcurrentHashMap<>();
+        locks = new ConcurrentHashMap<>();
     }
 
     public void clear() {
@@ -90,7 +92,14 @@ public class JarLoader {
         }
     }
 
-    public synchronized void parseJar(String key, String jar) {
+    /** 按插件分别加锁：某个插件下载很慢时，不会卡住使用其他插件的站源 */
+    public void parseJar(String key, String jar) {
+        synchronized (locks.computeIfAbsent(key, k -> new Object())) {
+            parse(key, jar);
+        }
+    }
+
+    private void parse(String key, String jar) {
         try {
             if (loaders.containsKey(key)) return;
             String[] texts = jar.split(";md5;");
@@ -104,7 +113,7 @@ public class JarLoader {
             } else if (jar.startsWith("file")) {
                 load(key, Path.local(jar));
             } else if (jar.startsWith("assets")) {
-                parseJar(key, UrlUtil.convert(jar));
+                parse(key, UrlUtil.convert(jar));
             }
         } catch (Throwable e) {
             android.util.Log.e("JarLoader", "Failed to parse jar for key: " + key + ", jar: " + jar, e);

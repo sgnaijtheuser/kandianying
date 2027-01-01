@@ -31,6 +31,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.fragment.CollectFragment;
 import com.fongmi.android.tv.ui.presenter.CollectPresenter;
 import com.fongmi.android.tv.utils.DisplayTextCleaner;
+import com.fongmi.android.tv.utils.SiteHealth;
 import com.fongmi.android.tv.utils.PauseExecutor;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.gson.reflect.TypeToken;
@@ -123,11 +124,11 @@ public class CollectActivity extends BaseActivity {
 
     private void setSite() {
         mSites = new ArrayList<>();
-        String nodeUrl = VodConfig.getUrl();
         for (Site site : VodConfig.get().getSites()) {
             if (!site.isSearchable()) continue;
             if (DisplayTextCleaner.isJunkSite(site)) continue;
-            if (DisplayTextCleaner.isSiteMarkedEmpty(nodeUrl, site.getKey())) continue;
+            // 首页没内容的站源仍可能能搜到影片，这里只排除运行不了的
+            if (SiteHealth.isUnsupported(site)) continue;
             mSites.add(site);
         }
         if (mSites.isEmpty()) {

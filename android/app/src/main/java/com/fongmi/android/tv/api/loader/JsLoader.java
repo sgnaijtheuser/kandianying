@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class JsLoader {
 
     private final ConcurrentHashMap<String, Spider> spiders;
+    private volatile int generation;
     private String recent;
 
     public JsLoader() {
@@ -18,6 +19,7 @@ public class JsLoader {
     }
 
     public void clear() {
+        generation++;
         for (Spider spider : spiders.values()) App.execute(spider::destroy);
         spiders.clear();
     }
@@ -29,9 +31,11 @@ public class JsLoader {
     public Spider getSpider(String key, String api, String ext, String jar) {
         try {
             if (spiders.containsKey(key)) return spiders.get(key);
+            int current = generation;
             Spider spider = new com.fongmi.quickjs.crawler.Spider(key, api, BaseLoader.get().dex(jar));
             spider.init(App.get(), ext);
-            spiders.put(key, spider);
+            // 初始化期间已切换节点时不再缓存，避免新节点的同名站源用到旧插件
+            if (current == generation) spiders.put(key, spider);
             return spider;
         } catch (Throwable e) {
             Logger.e("Error", e);

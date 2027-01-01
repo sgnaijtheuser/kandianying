@@ -28,6 +28,9 @@ public class Class implements Parcelable {
     @SerializedName(value = "type_name", alternate = "name")
     private String typeName;
 
+    @SerializedName("type_pid")
+    private String typePid;
+
     @SerializedName("type_flag")
     private String typeFlag;
 
@@ -67,6 +70,11 @@ public class Class implements Parcelable {
 
     public void setTypeName(String typeName) {
         this.typeName = typeName;
+    }
+
+    /** 上级分类编号，没有时为空 */
+    public String getTypePid() {
+        return TextUtils.isEmpty(typePid) ? "" : typePid;
     }
 
     public String getTypeFlag() {
