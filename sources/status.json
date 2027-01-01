@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2027-01-01 14:02:27",
+  "updated_at": "2027-01-02 03:38:35",
   "vod_total_probed": 43,
   "vod_working_count": 31,
   "live_playlists_working": 32,
-  "live_channels_count": 22478,
-  "unique_live_channels": 20126,
+  "live_channels_count": 23360,
+  "unique_live_channels": 20970,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,7 +22,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 354,
+      "latency_ms": 726,
       "size_bytes": 34070
     },
     {
@@ -32,7 +32,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 106,
-      "latency_ms": 143,
+      "latency_ms": 84,
       "size_bytes": 26902
     },
     {
@@ -42,7 +42,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 106,
-      "latency_ms": 184,
+      "latency_ms": 115,
       "size_bytes": 26902
     },
     {
@@ -52,7 +52,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 153,
-      "latency_ms": 199,
+      "latency_ms": 164,
       "size_bytes": 41362
     },
     {
@@ -62,7 +62,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 107,
+      "latency_ms": 153,
       "size_bytes": 108349
     },
     {
@@ -72,7 +72,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1107,
+      "latency_ms": 1816,
       "size_bytes": 34070
     },
     {
@@ -82,7 +82,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1188,
+      "latency_ms": 1829,
       "size_bytes": 34070
     },
     {
@@ -92,7 +92,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 268,
+      "latency_ms": 271,
       "size_bytes": 57874
     },
     {
@@ -102,8 +102,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 67,
-      "latency_ms": 100,
+      "latency_ms": 45,
       "size_bytes": 24889
+    },
+    {
+      "name": "ok线路2",
+      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 1,
+      "latency_ms": 58,
+      "size_bytes": 424
     },
     {
       "name": "荐片",
@@ -112,7 +122,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 36,
-      "latency_ms": 101,
+      "latency_ms": 72,
       "size_bytes": 13167
     },
     {
@@ -122,18 +132,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 104,
+      "latency_ms": 257,
       "size_bytes": 16013
-    },
-    {
-      "name": "ok线路2",
-      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 1,
-      "latency_ms": 128,
-      "size_bytes": 424
     },
     {
       "name": "牛儿",
@@ -142,7 +142,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 388,
+      "latency_ms": 276,
       "size_bytes": 34070
     },
     {
@@ -152,7 +152,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 476,
+      "latency_ms": 721,
       "size_bytes": 34070
     },
     {
@@ -162,7 +162,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 4270,
+      "latency_ms": 1847,
       "size_bytes": 28809
     }
   ]
