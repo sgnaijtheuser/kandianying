@@ -255,6 +255,19 @@ public final class CinemaTheme {
         );
     }
 
+    /** 筛选选项：已选的用主题强调色，与焦点（反白）区分开 */
+    public static ColorStateList filterTextColors() {
+        Palette p = current();
+        return new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_focused},
+                        new int[]{android.R.attr.state_activated},
+                        new int[]{}
+                },
+                new int[]{p.focusText, p.accent, p.text}
+        );
+    }
+
     public static ColorStateList pillSubTextColors() {
         Palette p = current();
         return new ColorStateList(

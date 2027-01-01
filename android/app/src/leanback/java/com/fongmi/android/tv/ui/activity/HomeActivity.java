@@ -19,8 +19,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.ArrayObjectAdapter;
-import androidx.leanback.widget.FocusHighlight;
-import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ItemBridgeAdapter;
 import androidx.leanback.widget.ListRow;
 import androidx.lifecycle.ViewModelProvider;
@@ -46,7 +44,6 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Vod;
-import com.fongmi.android.tv.bean.Value;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.CastEvent;
@@ -63,7 +60,6 @@ import com.fongmi.android.tv.ui.dialog.ObsidianDialog;
 import com.fongmi.android.tv.ui.presenter.FuncPresenter;
 import com.fongmi.android.tv.ui.presenter.HeaderPresenter;
 import com.fongmi.android.tv.ui.presenter.HistoryPresenter;
-import com.fongmi.android.tv.ui.presenter.FilterPresenter;
 import com.fongmi.android.tv.ui.presenter.FooterPresenter;
 import com.fongmi.android.tv.ui.presenter.ProgressPresenter;
 import com.fongmi.android.tv.ui.presenter.VodPresenter;
@@ -78,6 +74,7 @@ import com.fongmi.android.tv.utils.DisplayTextCleaner;
 import com.fongmi.android.tv.utils.DrawerNav;
 import com.fongmi.android.tv.utils.DoubanMetadataHelper;
 import com.fongmi.android.tv.utils.FileChooser;
+import com.fongmi.android.tv.utils.FilterDrawer;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.LoadStatus;
@@ -142,6 +139,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     private int mOverlaySweepCount = 0;
     private int mAppliedThemeId = -1;
     private boolean mKeepDrawerOpen = false;
+    private FilterDrawer mFilterDrawer;
+    private boolean mFilterDrawerOpen = false;
+    private boolean mFilterChanged = false; // 这次打开抽屉后是否改过条件
+    private boolean mLoadFailed = false; // 当前分类上次没加载出来，再按一次是重试
     private boolean mFirstPostersLogged = false;
     private final HashMap<String, Result> mCategoryCache = new HashMap<>();
     private final HashMap<String, Long> mCategoryCacheTime = new HashMap<>();
@@ -255,7 +256,18 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.btnNavKeep.setOnClickListener(v -> openKeepDrawer());
         mBinding.btnNavSetting.setOnClickListener(v -> SettingActivity.start(this));
 
-        mBinding.btnFilter.setOnClickListener(v -> toggleFilter());
+        mBinding.filterDrawerOverlay.setOnClickListener(v -> closeFilterDrawer());
+        mFilterDrawer = new FilterDrawer(mBinding.filterGroups, mBinding.filterOptions, new FilterDrawer.Listener() {
+            @Override
+            public void onSelect(Filter filter, String value) {
+                onFilterSelect(filter, value);
+            }
+
+            @Override
+            public void onClear() {
+                onFilterClear();
+            }
+        });
 
         // Standard RecyclerView scroll listener: clears sticky focus on touch drag -> 100% ZERO snap-back!
         mBinding.recycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -275,7 +287,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         // Immersive HeaderBar: auto-hide when browsing poster wall, reveal when returning to header
         mBinding.homeRoot.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
             if (isFinishing() || isDestroyed() || newFocus == null) return;
-            if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
+            if (isDrawerOpen()) return;
             if (isDescendantOf(newFocus, mBinding.recycler)) {
                 setHeaderVisible(false);
                 if (mWall.isNearEnd(newFocus)) App.post(() -> loadMore(false));
@@ -405,9 +417,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mBinding.keepDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
         CinemaTheme.styleButtonOrNav(mBinding.btnClearAllKeep, false);
 
-        mBinding.btnFilter.setBackground(CinemaTheme.ghostBtnBg());
-        mBinding.btnFilter.setTextColor(CinemaTheme.tabTextColors());
-        mBinding.btnFilter.setTypeface(ObsidianDialog.appFont(this), android.graphics.Typeface.NORMAL);
+        mBinding.filterDrawerPanel.setBackground(CinemaTheme.drawerPanelBg());
+        mBinding.filterDrawerStatus.setTextColor(p.textMuted);
         for (int i = 0; i < mBinding.subCategoryContainer.getChildCount(); i++) {
             TextView tab = (TextView) mBinding.subCategoryContainer.getChildAt(i);
             tab.setBackground(CinemaTheme.ghostBtnBg());
@@ -636,6 +647,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     // ==================== LEFT SLIDE-IN SOURCE & NODE DRAWER (1B) ====================
 
+    private boolean isDrawerOpen() {
+        return mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen || mFilterDrawerOpen;
+    }
+
     private void lockMainCanvasFocus(boolean lock) {
         mBinding.mainCanvas.setDescendantFocusability(
                 lock ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -648,7 +663,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void restoreFocusAfterDrawer() {
         // 已切换到另一个抽屉时，不能把焦点抢回主界面
-        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
+        if (isDrawerOpen()) return;
         lockMainCanvasFocus(false);
         if (mLastFocusedBeforeDrawer != null && mLastFocusedBeforeDrawer.isAttachedToWindow()) {
             mLastFocusedBeforeDrawer.requestFocus();
@@ -662,6 +677,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mRightDrawerOpen) closeRightDrawer();
         if (mHistoryDrawerOpen) closeHistoryDrawer();
         if (mKeepDrawerOpen) closeKeepDrawer();
+        closeFilterDrawer();
         rememberFocusBeforeDrawer();
         lockMainCanvasFocus(true);
         mLeftTabSites = showSitesFirst;
@@ -1791,7 +1807,6 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), VodPresenter.class);
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), FuncPresenter.class);
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16), HistoryPresenter.class);
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(8, FocusHighlight.ZOOM_FACTOR_NONE, HorizontalGridView.FOCUS_SCROLL_ALIGNED), FilterPresenter.class);
         selector.addPresenter(FooterPresenter.Footer.class, new FooterPresenter());
         mBinding.recycler.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter = new ArrayObjectAdapter(selector)));
@@ -1870,8 +1885,10 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (mSiteHasContent) {
             if (!failed && openFirstSub()) return;
             // 站点本身可用，只是这个分类为空或加载失败：留在原站，不标记失效
+            mLoadFailed = failed;
+            setFilterStatus(failed ? "没加载出来，再按一次确认键重试" : "没有符合条件的影片，换一个试试");
             if (failed) showMessage("这个分类没加载出来", "可能是网络或站源的问题，再按一次确认键可以重试");
-            else if (isFiltered()) showMessage("没有符合筛选条件的影片", "换一个条件试试，再按一次已选的条件可以取消");
+            else if (isFiltered()) showMessage("没有符合筛选条件的影片", "在选中的分类上按确认键，换一个条件试试");
             else showMessage("这个分类暂无内容", "可以换一个分类看看");
             return;
         }
@@ -1912,7 +1929,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     /** 大类本身没有内容时改为打开第一个小类；用户主动选“全部”时不跳 */
     private boolean openFirstSub() {
         List<Class> subs = mTree.getChildren(mSelectedTypeId);
-        if (!mAutoSub || subs.isEmpty() || isFiltered()) return false;
+        if (!mAutoSub || subs.isEmpty() || mFilterDrawerOpen || isFiltered()) return false;
         loadCategory(subs.get(0).getTypeId(), false);
         return true;
     }
@@ -1940,8 +1957,12 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
     }
 
     private List<Filter> getFilters() {
+        List<Filter> items = new ArrayList<>();
         List<Filter> filters = mHomeFilters.get(mSelectedTypeId);
-        return filters == null ? new ArrayList<>() : filters;
+        if (filters == null) return items;
+        // 个别站源会给出没有选项的空条件，不显示
+        for (Filter item : filters) if (item != null && !TextUtils.isEmpty(item.getKey()) && !item.getValue().isEmpty()) items.add(item);
+        return items;
     }
 
     private HashMap<String, String> getExtend() {
@@ -1949,71 +1970,159 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (extend != null) return extend;
         mExtends.put(mSelectedTypeId, extend = new HashMap<>());
         for (Filter filter : getFilters()) {
-            if (filter.getInit() != null) extend.put(filter.getKey(), filter.setActivated(filter.getInit()));
+            if (filter.getInit() != null) extend.put(filter.getKey(), filter.getInit());
         }
         return extend;
     }
 
+    /** 这个条件是否改成了和默认不同的值 */
+    private boolean isChanged(Filter filter) {
+        String value = getExtend().get(filter.getKey());
+        String init = filter.getInit();
+        return !(value == null ? "" : value).equals(init == null ? "" : init);
+    }
+
     private boolean isFiltered() {
-        for (Filter filter : getFilters()) {
-            String value = getExtend().get(filter.getKey());
-            if (!TextUtils.isEmpty(value) && !value.equals(filter.getInit())) return true;
-        }
+        for (Filter filter : getFilters()) if (isChanged(filter)) return true;
         return false;
     }
 
-    private void updateFilterButton() {
-        boolean visible = !getFilters().isEmpty() && mFolders.isEmpty();
-        if (!visible && mBinding.btnFilter.hasFocus()) focusActiveCategoryTab();
-        mBinding.btnFilter.setVisibility(visible ? View.VISIBLE : View.GONE);
-        mBinding.btnFilter.setSelected(mWall.isFilterOpen() || isFiltered());
-    }
-
-    private void toggleFilter() {
-        if (mWall.isFilterOpen()) {
-            closeFilter();
-            return;
-        }
-        List<ListRow> rows = new ArrayList<>();
-        getExtend();
+    /** 能筛选的分类选中后带一个小箭头，并在分类下方列出已选条件 */
+    private void updateFilterState() {
+        String target = getFilters().isEmpty() ? null : mSelectedTypeId;
+        updateFilterArrow(mBinding.categoryContainer, target);
+        updateFilterArrow(mBinding.subCategoryContainer, target);
+        mBinding.filterSummary.removeAllViews();
+        boolean visible = mFolders.isEmpty() && isFiltered();
+        mBinding.filterSummary.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) return;
+        mBinding.filterSummary.addView(createSummary("已筛选：", false));
         for (Filter filter : getFilters()) {
-            if (filter.getValue().isEmpty()) continue;
-            FilterPresenter presenter = new FilterPresenter(filter.getKey());
-            ArrayObjectAdapter adapter = new ArrayObjectAdapter(presenter);
-            presenter.setOnClickListener((key, item) -> onFilterClick(adapter, key, item));
-            adapter.setItems(filter.getValue(), null);
-            rows.add(new ListRow(adapter));
+            if (!isChanged(filter)) continue;
+            String name = FilterDrawer.getSelectedName(filter, getExtend());
+            mBinding.filterSummary.addView(createSummary(name.isEmpty() ? FilterDrawer.getTitle(filter) + "不限" : name, true));
         }
-        if (rows.isEmpty()) return;
-        mWall.setFilters(rows);
-        updateFilterButton();
-        mWall.focus(0, 0);
     }
 
-    private void closeFilter() {
-        if (!mWall.isFilterOpen()) return;
-        boolean focused = isDescendantOf(getCurrentFocus(), mBinding.recycler);
-        if (focused && !focusActiveCategoryTab()) mWall.holdFocus();
-        mWall.setFilters(new ArrayList<>());
-        updateFilterButton();
+    private void updateFilterArrow(ViewGroup container, String typeId) {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            TextView tab = (TextView) container.getChildAt(i);
+            boolean show = typeId != null && typeId.equals(tab.getTag());
+            if (show == (tab.getCompoundDrawables()[2] != null)) continue;
+            android.graphics.drawable.Drawable arrow = show ? androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_kdy_chevron_down) : null;
+            if (arrow != null) {
+                arrow = arrow.mutate();
+                arrow.setBounds(0, 0, ResUtil.dp2px(14), ResUtil.dp2px(14));
+                arrow.setTintList(CinemaTheme.tabTextColors());
+                tab.setCompoundDrawablePadding(ResUtil.dp2px(4));
+            }
+            tab.setCompoundDrawables(null, null, arrow, null);
+        }
     }
 
-    private void onFilterClick(ArrayObjectAdapter adapter, String key, Value item) {
-        for (int i = 0; i < adapter.size(); i++) ((Value) adapter.get(i)).setActivated(item);
-        adapter.notifyArrayItemRangeChanged(0, adapter.size());
-        if (item.isActivated()) getExtend().put(key, item.getV());
-        else getExtend().remove(key);
-        updateFilterButton();
+    private TextView createSummary(String text, boolean chip) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(13);
+        view.setSingleLine(true);
+        view.setIncludeFontPadding(false);
+        view.setTypeface(ObsidianDialog.appFont(this));
+        CinemaTheme.Palette palette = CinemaTheme.current();
+        view.setTextColor(chip ? palette.accent : palette.textMuted);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMarginEnd(ResUtil.dp2px(chip ? 8 : 4));
+        view.setLayoutParams(params);
+        if (!chip) return view;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(ResUtil.dp2px(12));
+        bg.setColor(palette.accent & 0x00FFFFFF | 0x26000000);
+        view.setBackground(bg);
+        view.setPadding(ResUtil.dp2px(12), ResUtil.dp2px(5), ResUtil.dp2px(12), ResUtil.dp2px(5));
+        return view;
+    }
+
+    private void openFilterDrawer() {
+        Class type = mTree.get(mSelectedTypeId);
+        if (type == null || isDrawerOpen()) return;
+        rememberFocusBeforeDrawer();
+        lockMainCanvasFocus(true);
+        mFilterDrawerOpen = true;
+        mFilterChanged = false;
+        mBinding.filterDrawerTitle.setText("筛选 · " + DisplayTextCleaner.cleanName(type.getTypeName()));
+        mBinding.filterDrawerStatus.setText("选好马上生效，按返回键看结果");
+        mFilterDrawer.show(getFilters(), getExtend());
+        mBinding.filterDrawerOverlay.animate().cancel();
+        mBinding.filterDrawerOverlay.setVisibility(View.VISIBLE);
+        mBinding.filterDrawerOverlay.setAlpha(0f);
+        mBinding.filterDrawerOverlay.animate().alpha(1f).setDuration(190).withEndAction(null).start();
+        mBinding.filterDrawerPanel.post(() -> {
+            if (!mFilterDrawerOpen) return;
+            float w = mBinding.filterDrawerPanel.getWidth();
+            if (w <= 0) w = ResUtil.dp2px(424);
+            mBinding.filterDrawerPanel.setTranslationX(w);
+            mBinding.filterDrawerPanel.animate()
+                    .translationX(0f)
+                    .setDuration(220)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+            mFilterDrawer.focus();
+        });
+    }
+
+    private void closeFilterDrawer() {
+        if (!mFilterDrawerOpen) return;
+        mFilterDrawerOpen = false;
+        float w = mBinding.filterDrawerPanel.getWidth();
+        if (w <= 0) w = ResUtil.dp2px(424);
+        mBinding.filterDrawerPanel.animate().translationX(w).setDuration(170).start();
+        mBinding.filterDrawerOverlay.animate()
+                .alpha(0f)
+                .setDuration(170)
+                .withEndAction(() -> {
+                    mBinding.filterDrawerOverlay.setVisibility(View.GONE);
+                    if (isDrawerOpen()) return;
+                    restoreFocusAfterDrawer();
+                    if (!mFilterChanged) return;
+                    // 改过条件：直接去看结果；还在加载就等内容出来再定位
+                    if (mWall.hasPosters()) mWall.focusFirst();
+                    else mFocusContent = LoadStatus.isActive();
+                })
+                .start();
+    }
+
+    private void onFilterSelect(Filter filter, String value) {
+        String old = getExtend().get(filter.getKey());
+        boolean same = TextUtils.isEmpty(old) ? TextUtils.isEmpty(value) : old.equals(value);
+        if (same && !mLoadFailed) return;
+        if (value == null) getExtend().remove(filter.getKey());
+        else getExtend().put(filter.getKey(), value);
+        applyFilter();
+    }
+
+    private void onFilterClear() {
+        if (!isFiltered() && !mLoadFailed) return;
+        mExtends.remove(mSelectedTypeId);
+        applyFilter();
+    }
+
+    private void applyFilter() {
+        mFilterChanged = true;
+        mBinding.filterDrawerStatus.setText("正在筛选…");
+        mFilterDrawer.update(getExtend());
+        updateFilterState();
         loadContent("正在按条件筛选");
+    }
+
+    private void setFilterStatus(String text) {
+        if (mFilterDrawerOpen && mFilterChanged) mBinding.filterDrawerStatus.setText(text);
     }
 
     private void openFolder(Vod item) {
         PosterWall.State state = mWall.save(getCurrentFocus());
         mWall.holdFocus();
-        mWall.setFilters(new ArrayList<>());
         mFolders.add(new Folder(item.getVodId(), item.getVodName(), state));
         mFocusContent = true;
-        updateFilterButton();
+        updateFilterState();
         loadContent("正在打开文件夹「" + DisplayTextCleaner.cleanName(item.getVodName()) + "」");
     }
 
@@ -2024,7 +2133,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mFocusContent = false;
         mWall.holdFocus();
         mWall.restore(mFolders.remove(mFolders.size() - 1).state);
-        updateFilterButton();
+        updateFilterState();
         return true;
     }
 
@@ -2080,9 +2189,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mCategoryCacheTime.clear();
         mBinding.categoryContainer.removeAllViews();
         mFolders.clear();
-        mWall.setFilters(new ArrayList<>());
+        closeFilterDrawer();
         renderSubCategories();
-        updateFilterButton();
+        updateFilterState();
         mViewModel.cancel();
         App.removeCallbacks(mHealthStarter);
         LoadStatus.beginNode(cleanNode, "正在连接节点");
@@ -2222,7 +2331,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void setFocus() {
         setLoading(false);
-        if (mLeftDrawerOpen || mRightDrawerOpen || mHistoryDrawerOpen || mKeepDrawerOpen) return;
+        if (isDrawerOpen()) return;
         View cur = getCurrentFocus();
         if (cur != null && (isDescendantOf(cur, mBinding.categoryContainer) || isDescendantOf(cur, mBinding.subCategoryContainer) || isDescendantOf(cur, mBinding.toolbar))) {
             return;
@@ -2270,9 +2379,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mSiteTimeout = timeout;
         mFolders.clear();
         mFocusContent = false;
-        mWall.setFilters(new ArrayList<>());
+        closeFilterDrawer();
         renderSubCategories();
-        updateFilterButton();
+        updateFilterState();
         updateTopSourcePill();
         if (getHome().getKey().isEmpty()) {
             showMessage("这个节点里没有站源", "按菜单键，再按 ← 换一个数据源节点");
@@ -2292,11 +2401,11 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mAutoSub = autoSub;
         mFolders.clear();
         mFocusContent = false;
-        mWall.setFilters(new ArrayList<>());
+        closeFilterDrawer();
         // CRITICAL: Update tab active states IN PLACE without removeAllViews() so TV remote focus NEVER jumps!
         updateCategoryTabSelection();
         renderSubCategories();
-        updateFilterButton();
+        updateFilterState();
         Class type = mTree.get(typeId);
         loadContent("正在获取「" + (type == null ? "推荐" : DisplayTextCleaner.cleanName(type.getTypeName())) + "」分类");
     }
@@ -2306,6 +2415,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         // 上一个分类可能还在加载，先取消，避免它的结果混进来
         mViewModel.cancel();
         LoadStatus.end();
+        mLoadFailed = false;
         mWall.reset();
         if (TYPE_HISTORY.equals(mSelectedTypeId)) {
             renderHistoryGridInMainArea();
@@ -2343,6 +2453,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         // 大类里只有零星几部、节目都在小类里时，直接打开第一个小类
         if (paged && mFolders.isEmpty() && result.getList().size() < 5 && result.getPageCount() <= 1 && openFirstSub()) return;
         mWall.showFirst(result.getList(), result.getStyle(getHome().getStyle()), paged, result.getPageCount());
+        setFilterStatus("找到 " + mWall.getCount() + " 部" + (mWall.isMore() ? "以上" : "") + "，按返回键去看");
         if (mFocusContent) mWall.focusFirst();
         mFocusContent = false;
     }
@@ -2359,7 +2470,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         mRenderedHistoryTab = hasHistory;
         mSubTop = "";
         renderSubCategories();
-        updateFilterButton();
+        updateFilterState();
         if (mHomeTypes.isEmpty() && !hasHistory) {
             mBinding.categoryScroll.setVisibility(View.GONE);
             mBinding.categoryDivider.setVisibility(View.GONE);
@@ -2377,6 +2488,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         for (Class c : mTree.getTops()) {
             addCategoryTab(DisplayTextCleaner.cleanName(c.getTypeName()), c.getTypeId());
         }
+        updateFilterState();
         if (focusedTypeId != null) {
             for (int i = 0; i < mBinding.categoryContainer.getChildCount(); i++) {
                 View child = mBinding.categoryContainer.getChildAt(i);
@@ -2405,8 +2517,15 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         TextView tab = createTab(label, typeId, 34);
         tab.setSelected(typeId.equals(mTree.getTop(mSelectedTypeId)));
         // 与顶栏按钮一致：方向键只移动焦点，按确认才打开
-        tab.setOnClickListener(v -> loadCategory(typeId));
+        tab.setOnClickListener(v -> onCategoryClick(typeId, true));
         mBinding.categoryContainer.addView(tab);
+    }
+
+    /** 在已选中的分类上再按一次：能筛选就打开筛选，否则重新加载 */
+    private void onCategoryClick(String typeId, boolean autoSub) {
+        boolean opened = typeId.equals(mSelectedTypeId) && mFolders.isEmpty() && !mLoadFailed;
+        if (opened && !getFilters().isEmpty()) openFilterDrawer();
+        else loadCategory(typeId, autoSub);
     }
 
     private TextView createTab(String label, String typeId, int height) {
@@ -2452,7 +2571,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     private void addSubCategoryTab(String label, String typeId) {
         TextView tab = createTab(label, typeId, 30);
-        tab.setOnClickListener(v -> loadCategory(typeId, false));
+        tab.setOnClickListener(v -> onCategoryClick(typeId, false));
         mBinding.subCategoryContainer.addView(tab);
     }
 
@@ -2786,6 +2905,7 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             return true;
         }
         if (mLeftDrawerOpen && mDrawerNav.onKey(event)) return true;
+        if (mFilterDrawerOpen && mFilterDrawer.onKey(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0
                 && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && mWall.isLastRow(getCurrentFocus())) {
             loadMore(true);
@@ -2793,9 +2913,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         if (event.getAction() == KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP
                 && !mHeaderVisible
-                && !mLeftDrawerOpen && !mRightDrawerOpen && !mHistoryDrawerOpen && !mKeepDrawerOpen) {
+                && !isDrawerOpen()) {
             View cur = getCurrentFocus();
-            if (isDescendantOf(cur, mBinding.categoryContainer) || cur == mBinding.btnFilter) {
+            if (isDescendantOf(cur, mBinding.categoryContainer)) {
                 revealHeaderAndFocus();
                 return true;
             }
@@ -2828,7 +2948,9 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
 
     @Override
     protected void onBackPress() {
-        if (mKeepDrawerOpen) {
+        if (mFilterDrawerOpen) {
+            closeFilterDrawer();
+        } else if (mKeepDrawerOpen) {
             closeKeepDrawer();
         } else if (mHistoryDrawerOpen) {
             closeHistoryDrawer();
@@ -2840,15 +2962,13 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
             mBinding.progressLayout.showContent();
         } else if (mPresenter.isDelete()) {
             setHistoryDelete(false);
-        } else if (mWall.isFilterOpen()) {
-            closeFilter();
         } else if (closeFolder()) {
             // 回到上一层文件夹
         } else if (returnFromQrSiteIfNeeded()) {
             // Seamlessly returned from QR/Netdisk config site back to the movie poster wall!
         } else {
             View cur = getCurrentFocus();
-            if (isDescendantOf(cur, mBinding.recycler) || isDescendantOf(cur, mBinding.subCategoryContainer) || cur == mBinding.btnFilter) {
+            if (isDescendantOf(cur, mBinding.recycler) || isDescendantOf(cur, mBinding.subCategoryContainer)) {
                 // Stage 1: Poster wall -> return focus to active Category Tab (keep scroll position!)
                 if (!focusActiveCategoryTab()) {
                     revealHeaderAndFocus();

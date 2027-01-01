@@ -262,48 +262,24 @@
             android:background="#12FFFFFF" />
 
         <!-- Editorial Borderless Category Tabs -->
-        <LinearLayout
+        <HorizontalScrollView
+            android:id="@+id/categoryScroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="46dp"
+            android:clipToPadding="false"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:scrollbars="none"
+            android:visibility="gone"
+            tools:visibility="visible">
 
-            <HorizontalScrollView
-                android:id="@+id/categoryScroll"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:scrollbars="none"
-                android:visibility="gone"
-                tools:visibility="visible">
-
-                <LinearLayout
-                    android:id="@+id/categoryContainer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <TextView
-                android:id="@+id/btnFilter"
+            <LinearLayout
+                android:id="@+id/categoryContainer"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="24dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="筛选"
-                android:textSize="14sp"
-                android:visibility="gone" />
-        </LinearLayout>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <!-- 当前大类下的小类 -->
         <HorizontalScrollView
@@ -323,6 +299,17 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal" />
         </HorizontalScrollView>
+
+        <!-- 已选的筛选条件，没有筛选时不显示 -->
+        <LinearLayout
+            android:id="@+id/filterSummary"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:visibility="gone" />
 
         <View
             android:id="@+id/categoryDivider"
@@ -935,6 +922,101 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="点击自动切回原片源播放 · 长按取消收藏 · 返回键关闭"
+                android:textColor="#FF5A5A60"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- ==================== LAYER 4C: RIGHT FILTER DRAWER ==================== -->
+    <FrameLayout
+        android:id="@+id/filterDrawerOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#40000000"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/filterDrawerPanel"
+            android:layout_width="424dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="@drawable/bg_drawer_right"
+            android:clickable="true"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:id="@+id/filterDrawerTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="#FFF4F4F2"
+                android:textSize="19sp"
+                android:textStyle="bold"
+                tools:text="筛选 · 电影" />
+
+            <TextView
+                android:id="@+id/filterDrawerStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:singleLine="true"
+                android:textColor="#FFA1A1AA"
+                android:textSize="13sp"
+                tools:text="选好马上生效，按返回键看结果" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="14dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <ScrollView
+                    android:layout_width="118dp"
+                    android:layout_height="match_parent"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/filterGroups"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </ScrollView>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="14dp"
+                    android:background="#14FFFFFF" />
+
+                <ScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/filterOptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </ScrollView>
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="↑↓ 选择 · → 进入选项 · ← 回到条件 · 返回键关闭"
                 android:textColor="#FF5A5A60"
                 android:textSize="11sp" />
         </LinearLayout>

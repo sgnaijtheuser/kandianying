@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 首页海报墙的内容与翻页状态。行的排列固定为：筛选条件行（可选）+ 海报行 + 底部状态行。
+ * 首页海报墙的内容与翻页状态。行的排列固定为：海报行 + 底部状态行。
  */
 public class PosterWall {
 
@@ -30,7 +30,6 @@ public class PosterWall {
 
     private Set<String> seen = new HashSet<>();
     private ArrayObjectAdapter lastRow;
-    private int filterRows;
     private int focusTicket;
     private int lastColumn;
     private int page = 1;
@@ -57,9 +56,9 @@ public class PosterWall {
         this.listener = listener;
     }
 
-    /** 清空海报，保留已展开的筛选条件 */
+    /** 清空海报和翻页状态 */
     public void reset() {
-        if (adapter.size() > filterRows) adapter.removeItems(filterRows, adapter.size() - filterRows);
+        adapter.clear();
         seen = new HashSet<>();
         lastRow = null;
         page = 1;
@@ -73,18 +72,6 @@ public class PosterWall {
     public void showOnly(Object item) {
         reset();
         adapter.add(item);
-    }
-
-    // ---------- 筛选 ----------
-
-    public void setFilters(List<ListRow> rows) {
-        if (filterRows > 0) adapter.removeItems(0, filterRows);
-        filterRows = rows.size();
-        if (filterRows > 0) adapter.addAll(0, rows);
-    }
-
-    public boolean isFilterOpen() {
-        return filterRows > 0;
     }
 
     // ---------- 翻页 ----------
@@ -126,6 +113,18 @@ public class PosterWall {
         updateFooter();
     }
 
+    public boolean hasPosters() {
+        return lastRow != null;
+    }
+
+    public boolean isMore() {
+        return more;
+    }
+
+    public int getCount() {
+        return seen.size();
+    }
+
     public boolean isLoading() {
         return loading;
     }
@@ -135,7 +134,7 @@ public class PosterWall {
     }
 
     private boolean hasFooter() {
-        return adapter.size() > filterRows && adapter.get(adapter.size() - 1) instanceof Footer;
+        return adapter.size() > 0 && adapter.get(adapter.size() - 1) instanceof Footer;
     }
 
     private void setFooter(String text) {
@@ -178,23 +177,23 @@ public class PosterWall {
     /** 焦点已经接近末尾（最后两行海报） */
     public boolean isNearEnd(View focus) {
         int row = getRow(focus);
-        return row >= filterRows && row >= adapter.size() - 3;
+        return row >= 0 && row >= adapter.size() - 3;
     }
 
     public boolean isLastRow(View focus) {
         int row = getRow(focus);
-        return row >= filterRows && row == adapter.size() - 2;
+        return row >= 0 && row == adapter.size() - 2;
     }
 
     public State save(View focus) {
         State state = new State();
-        for (int i = filterRows; i < adapter.size(); i++) state.items.add(adapter.get(i));
+        for (int i = 0; i < adapter.size(); i++) state.items.add(adapter.get(i));
         state.seen = seen;
         state.lastRow = lastRow;
         state.lastColumn = lastColumn;
         state.page = page;
         state.more = more;
-        state.row = Math.max(0, getRow(focus) - filterRows);
+        state.row = Math.max(0, getRow(focus));
         View item = focus == null ? null : recycler.findContainingItemView(focus);
         HorizontalGridView grid = findGrid(item);
         state.column = grid == null ? 0 : Math.max(0, grid.getSelectedPosition());
@@ -203,14 +202,14 @@ public class PosterWall {
 
     public void restore(State state) {
         reset();
-        adapter.addAll(filterRows, state.items);
+        adapter.addAll(0, state.items);
         seen = state.seen;
         lastRow = state.lastRow;
         lastColumn = state.lastColumn;
         page = state.page;
         more = state.more;
         if (hasFooter()) updateFooter();
-        focus(filterRows + state.row, state.column);
+        focus(state.row, state.column);
     }
 
     /** 内容清空期间让列表自己拿着焦点，避免焦点跳到顶部导航 */
@@ -222,7 +221,7 @@ public class PosterWall {
     }
 
     public void focusFirst() {
-        focus(filterRows, 0);
+        focus(0, 0);
     }
 
     /** 焦点移到指定海报；刚填充的行还没有布局，需要稍等 */
