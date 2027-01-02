@@ -1,11 +1,11 @@
 {
   "app": "看电影",
-  "updated_at": "2027-01-02 13:33:18",
+  "updated_at": "2027-01-02 21:19:32",
   "vod_total_probed": 43,
-  "vod_working_count": 30,
+  "vod_working_count": 29,
   "live_playlists_working": 32,
-  "live_channels_count": 22302,
-  "unique_live_channels": 19960,
+  "live_channels_count": 22812,
+  "unique_live_channels": 20434,
   "depot_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/depot.json",
   "vod_lines_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/vod_lines.json",
   "live_m3u_url": "https://raw.githubusercontent.com/sgnaijtheuser/kandianying/main/sources/live.m3u",
@@ -22,8 +22,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 637,
+      "latency_ms": 380,
       "size_bytes": 34070
+    },
+    {
+      "name": "潇洒",
+      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 106,
+      "latency_ms": 87,
+      "size_bytes": 26902
     },
     {
       "name": "潇洒Github备用",
@@ -32,7 +42,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 106,
-      "latency_ms": 123,
+      "latency_ms": 150,
       "size_bytes": 26902
     },
     {
@@ -42,18 +52,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 153,
-      "latency_ms": 125,
+      "latency_ms": 215,
       "size_bytes": 41362
-    },
-    {
-      "name": "潇洒",
-      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 106,
-      "latency_ms": 238,
-      "size_bytes": 26902
     },
     {
       "name": "拾光",
@@ -62,18 +62,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 246,
-      "latency_ms": 199,
+      "latency_ms": 105,
       "size_bytes": 108349
-    },
-    {
-      "name": "王二小放牛娃",
-      "url": "http://tv.999888987.xyz",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 99,
-      "latency_ms": 1398,
-      "size_bytes": 34070
     },
     {
       "name": "王二小接口",
@@ -82,7 +72,17 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 1471,
+      "latency_ms": 1217,
+      "size_bytes": 34070
+    },
+    {
+      "name": "王二小放牛娃",
+      "url": "http://tv.999888987.xyz",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 99,
+      "latency_ms": 3222,
       "size_bytes": 34070
     },
     {
@@ -92,28 +92,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 234,
-      "latency_ms": 140,
+      "latency_ms": 235,
       "size_bytes": 57874
-    },
-    {
-      "name": "香雅情 · 影视源",
-      "url": "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
-      "tag": "综合",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 67,
-      "latency_ms": 59,
-      "size_bytes": 24889
-    },
-    {
-      "name": "ok线路2",
-      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 1,
-      "latency_ms": 83,
-      "size_bytes": 424
     },
     {
       "name": "荐片",
@@ -122,8 +102,18 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 36,
-      "latency_ms": 106,
+      "latency_ms": 100,
       "size_bytes": 13167
+    },
+    {
+      "name": "香雅情 · 影视源",
+      "url": "https://raw.githubusercontent.com/xyq254245/xyqonlinerule/main/XYQTVBox.json",
+      "tag": "综合",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 67,
+      "latency_ms": 105,
+      "size_bytes": 24889
     },
     {
       "name": "菜妮丝 · 极速直连",
@@ -132,18 +122,8 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 270,
+      "latency_ms": 286,
       "size_bytes": 16013
-    },
-    {
-      "name": "牛儿",
-      "url": "https://9280.kstore.space/wex.json",
-      "tag": "zoo.ink",
-      "region": "海外直连",
-      "verified_jar": true,
-      "site_count": 99,
-      "latency_ms": 513,
-      "size_bytes": 34070
     },
     {
       "name": "牛二",
@@ -152,8 +132,28 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 99,
-      "latency_ms": 640,
+      "latency_ms": 387,
       "size_bytes": 34070
+    },
+    {
+      "name": "牛儿",
+      "url": "https://9280.kstore.space/wex.json",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 99,
+      "latency_ms": 389,
+      "size_bytes": 34070
+    },
+    {
+      "name": "ok线路2",
+      "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt",
+      "tag": "zoo.ink",
+      "region": "海外直连",
+      "verified_jar": true,
+      "site_count": 1,
+      "latency_ms": 688,
+      "size_bytes": 424
     },
     {
       "name": "uuccc",
@@ -162,7 +162,7 @@
       "region": "海外直连",
       "verified_jar": true,
       "site_count": 37,
-      "latency_ms": 2288,
+      "latency_ms": 1645,
       "size_bytes": 28809
     }
   ]
