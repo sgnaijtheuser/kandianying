@@ -1960,8 +1960,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         List<Filter> items = new ArrayList<>();
         List<Filter> filters = mHomeFilters.get(mSelectedTypeId);
         if (filters == null) return items;
-        // 个别站源会给出没有选项的空条件，不显示
-        for (Filter item : filters) if (item != null && !TextUtils.isEmpty(item.getKey()) && !item.getValue().isEmpty()) items.add(item);
+        // 个别站源会给出空条件，或者只有“全部”可选，都不显示
+        for (Filter item : filters) if (item != null && !TextUtils.isEmpty(item.getKey()) && item.hasOption()) items.add(item);
         return items;
     }
 
@@ -2025,6 +2025,8 @@ public class HomeActivity extends BaseActivity implements VodPresenter.OnClickLi
         view.setText(text);
         view.setTextSize(13);
         view.setSingleLine(true);
+        view.setMaxWidth(ResUtil.dp2px(180));
+        view.setEllipsize(TextUtils.TruncateAt.END);
         view.setIncludeFontPadding(false);
         view.setTypeface(ObsidianDialog.appFont(this));
         CinemaTheme.Palette palette = CinemaTheme.current();

@@ -27,8 +27,6 @@ import java.util.Map;
  */
 public class FilterDrawer {
 
-    private static final String ALL = "全部";
-
     private final ViewGroup groups;
     private final ViewGroup options;
     private final Listener listener;
@@ -73,7 +71,7 @@ public class FilterDrawer {
         for (int i = 0; i < filters.size(); i++) {
             TextView value = (TextView) ((ViewGroup) groups.getChildAt(i)).getChildAt(1);
             String text = getSelectedName(filters.get(i), extend);
-            value.setText(text.isEmpty() ? ALL : text);
+            value.setText(text.isEmpty() ? FilterText.ALL : text);
             value.setActivated(!text.isEmpty());
         }
         if (current < 0) return;
@@ -88,30 +86,19 @@ public class FilterDrawer {
     }
 
     public static String getTitle(Filter filter) {
-        if (!filter.getName().isEmpty()) return filter.getName();
-        switch (filter.getKey()) {
-            case "class":
-                return "类型";
-            case "area":
-                return "地区";
-            case "year":
-                return "年份";
-            case "lang":
-                return "语言";
-            case "by":
-            case "sort":
-                return "排序";
-            default:
-                return "其他";
-        }
+        return FilterText.title(filter.getKey(), filter.getName());
+    }
+
+    private static String getName(Filter filter, Value value) {
+        return FilterText.option(getTitle(filter), value.getN(), value.getV());
     }
 
     /** 当前选项的名称，不限时返回空 */
     public static String getSelectedName(Filter filter, Map<String, String> extend) {
         String selected = nonNull(extend.get(filter.getKey()));
         if (selected.isEmpty()) return "";
-        for (Value value : filter.getValue()) if (selected.equals(value.getV())) return value.getN();
-        return selected;
+        for (Value value : filter.getValue()) if (selected.equals(value.getV())) return getName(filter, value);
+        return FilterText.option(getTitle(filter), selected, selected);
     }
 
     private static String nonNull(String text) {
@@ -132,18 +119,20 @@ public class FilterDrawer {
         boolean hasAll = false;
         int length = 0;
         for (Value value : values) {
-            hasAll |= value.getV().isEmpty();
-            length = Math.max(length, value.getN().length());
+            hasAll |= value.getV().isEmpty() || FilterText.isAll(getName(filter, value));
+            length = Math.max(length, getName(filter, value).length());
         }
         boolean added = !hasAll && TextUtils.isEmpty(filter.getInit());
         // 站源没有提供“全部”时补一个，用来取消这个条件
-        if (added) values.add(0, new Value(ALL, ""));
+        if (added) values.add(0, new Value(FilterText.ALL, ""));
         int column = length <= 4 ? 3 : length <= 8 ? 2 : 1;
         LinearLayout row = null;
         for (int i = 0; i < values.size(); i++) {
             if (i % column == 0) options.addView(row = createRow());
             Value value = values.get(i);
-            row.addView(createOption(filter, value, added && i == 0 ? null : value.getV()), createCell());
+            // 没有默认值时，“全部”就是去掉这个条件，不管站源给它配了什么值
+            boolean clear = TextUtils.isEmpty(filter.getInit()) && FilterText.isAll(getName(filter, value));
+            row.addView(createOption(filter, value, clear ? null : value.getV()), createCell());
         }
         // 最后一行补空位，保证每个选项一样宽
         for (int i = values.size(); i % column != 0; i++) row.addView(new View(row.getContext()), createCell());
@@ -176,7 +165,7 @@ public class FilterDrawer {
     }
 
     private View createOption(Filter filter, Value value, String result) {
-        TextView view = createText(options.getContext(), value.getN().isEmpty() ? ALL : value.getN(), 14);
+        TextView view = createText(options.getContext(), getName(filter, value), 14);
         view.setTag(result);
         view.setGravity(Gravity.CENTER);
         view.setPadding(ResUtil.dp2px(4), 0, ResUtil.dp2px(4), 0);
@@ -202,7 +191,7 @@ public class FilterDrawer {
         title.setTextColor(CinemaTheme.tabTextColors());
         view.addView(title);
 
-        TextView value = createText(view.getContext(), ALL, 12);
+        TextView value = createText(view.getContext(), FilterText.ALL, 12);
         value.setTextColor(getValueColors());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.topMargin = ResUtil.dp2px(5);

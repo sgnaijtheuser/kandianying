@@ -5,6 +5,7 @@ import android.os.Parcelable;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.utils.FilterText;
 import com.github.catvod.utils.Trans;
 import com.google.common.base.Predicates;
 import com.google.common.collect.Iterables;
@@ -65,7 +66,34 @@ public class Filter implements Parcelable {
 
     public Filter check() {
         Iterables.removeIf(getValue(), Predicates.isNull());
+        split();
         return this;
+    }
+
+    /** 除“全部”外只有一个选项，而且是一整串时，拆成单个选项 */
+    private void split() {
+        Value target = null;
+        for (Value item : getValue()) {
+            if (FilterText.isAll(item.getN())) continue;
+            if (target != null) return;
+            target = item;
+        }
+        List<String[]> parts = target == null ? null : FilterText.split(target.getN(), target.getV());
+        if (parts == null) return;
+        List<Value> items = new ArrayList<>();
+        for (Value item : value) {
+            if (item != target) items.add(item);
+            else for (String[] part : parts) if (items.isEmpty() || !FilterText.isAll(part[0])) items.add(new Value(part[0], part[1]));
+        }
+        // 默认值如果就是那一整串，等于没有限制
+        if (init != null && init.equals(target.getV())) init = null;
+        value = items;
+    }
+
+    /** 除了“全部”之外还有没有可选的内容 */
+    public boolean hasOption() {
+        for (Value item : getValue()) if (!item.getV().isEmpty() && !FilterText.isAll(item.getN().isEmpty() ? item.getV() : item.getN())) return true;
+        return false;
     }
 
     public Filter trans() {
